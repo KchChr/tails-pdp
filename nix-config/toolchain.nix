@@ -1,7 +1,7 @@
 { pkgs }:
 let
-  stableName = pkgs.lib.strings.trim (builtins.readFile ../nix-config/rust-toolchain);
-  ebpfName = pkgs.lib.strings.trim (builtins.readFile ../nix-config/ebpf-toolchain);
+  stableName = pkgs.lib.strings.trim (builtins.readFile ./rust-toolchain);
+  ebpfName = pkgs.lib.strings.trim (builtins.readFile ./ebpf-toolchain);
   stable = pkgs.rust-bin.stable.${stableName}.default;
   ebpf = pkgs.rust-bin.nightly.${pkgs.lib.removePrefix "nightly-" ebpfName}.minimal.override {
     extensions = [ "rust-src" ];
@@ -28,7 +28,7 @@ let
     doCheck = false;
   });
 in
-assert pkgs.lib.assertMsg (linker.version == "0.9.15") "Demo requires bpf-linker 0.9.15";
+assert pkgs.lib.assertMsg (linker.version == "0.9.15") "The tails-pdp toolchain requires bpf-linker 0.9.15";
 {
   inherit stableName ebpfName stable ebpf llvm linker rustupHome;
   packages = with pkgs; [

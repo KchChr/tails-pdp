@@ -29,7 +29,7 @@ kann diesen Build auch von einem Mac aus übernehmen. Die Ausgabe liegt unter
 `result/iso/prototype-demo-x86_64-linux.iso`.
 
 `default.nix` ist der Build-Einstieg. `demo-iso.nix` beschreibt das Live-System,
-`demo-toolchain.nix` die Werkzeuge und `demo-login.sh` den Login-Ablauf.
+`nix-config/toolchain.nix` die gemeinsame Toolchain und `demo-login.sh` den Login-Ablauf.
 Ein Flake-Lockfile ist bei diesem klassischen Nix-Einstieg nicht erforderlich.
 Die Rust-Versionen werden aus den vorhandenen Dateien unter `nix-config/`
 gelesen: Stable für Userspace und die festgelegte Nightly-Version für eBPF.

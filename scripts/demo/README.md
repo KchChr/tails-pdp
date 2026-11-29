@@ -31,7 +31,7 @@ Die Prüfroutine gleicht außerdem das Lockfile der installierten
 `rust-src`-Komponente mit dieser mitgelieferten Liste ab.
 
 Die Build-Shell und die ISO verwenden dieselbe Definition aus
-`demo/demo-toolchain.nix`: die festgelegten Compiler, `rust-src`, BPF-Linker 0.9.15
+`nix-config/toolchain.nix`: die festgelegten Compiler, `rust-src`, BPF-Linker 0.9.15
 und LLVM 21. `RUSTUP_HOME` zeigt auf ein vorbereitetes Verzeichnis im Nix-Store;
 manuelle Toolchain-Installationen unter `~/.rustup` sind nicht erforderlich.
 Auf einer vorhandenen VM müssen die Nix-Abhängigkeiten einmalig bereitgestellt

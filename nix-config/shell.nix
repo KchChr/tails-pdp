@@ -6,7 +6,7 @@
 }:
 let
   toolPkgs = if pkgs ? rust-bin then pkgs else pkgs.extend (import sources.rustOverlay);
-  tools = import ../demo/demo-toolchain.nix { pkgs = toolPkgs; };
+  tools = import ./toolchain.nix { pkgs = toolPkgs; };
   projectRoot = builtins.toString ../.;
 in
 toolPkgs.mkShell (tools.variables // {
@@ -23,7 +23,7 @@ toolPkgs.mkShell (tools.variables // {
 
     # Vorab bereitgestellten Linker prüfen, niemals während der Demo installieren.
     setup-bpf-tools() {
-      WANT_BPF_LINKER="0.9.15"
+      local WANT_BPF_LINKER="${tools.linker.version}"
       if ! command -v bpf-linker >/dev/null || ! bpf-linker -V 2>/dev/null | grep -q "bpf-linker $WANT_BPF_LINKER"; then
         echo "[setup] Offline-Abhängigkeit fehlt: bpf-linker $WANT_BPF_LINKER (LLVM 21)." >&2
         return 1

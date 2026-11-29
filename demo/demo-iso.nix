@@ -1,6 +1,6 @@
 { pkgs, lib, modulesPath, sources, ... }:
 let
-  tools = import ./demo-toolchain.nix { inherit pkgs; };
+  tools = import ../nix-config/toolchain.nix { inherit pkgs; };
   # An allowlist avoids including local results, keys, caches or build output.
   repository = lib.cleanSourceWith {
     src = ../.;
@@ -15,7 +15,7 @@ let
         "tails-pdp-userspace-common" "tails-pdp-policy-loader"
         "tails-pdp-userspace-pep" "policies" "attributes"
       ] && !(builtins.elem (baseNameOf path) [ "__pycache__" ".DS_Store" ])
-      || builtins.elem relative [ "demo" "demo/sources.nix" "demo/demo-toolchain.nix" ];
+      || builtins.elem relative [ "demo" "demo/sources.nix" ];
   };
 in
 {

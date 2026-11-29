@@ -1,9 +1,34 @@
 { config, pkgs, lib, ... }:
 
-{
+let
+  upstreamKernel =
+    pkgs.callPackage
+      ({ lib, fetchurl, buildLinux, ... }@args:
+        buildLinux (args // rec {
+          version = "6.16.12";
+          modDirVersion = version;
+          src = fetchurl {
+            url = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/snapshot/linux-6.16.12.tar.gz";
+            hash = "sha256-LyPDCQEfnscTUfo4aWamm9l+Y2btkXAT1/VHHmRD9Us=";
+          };
+          withRust = true;
+          ignoreConfigErrors = false;
+          structuredExtraConfig = with lib.kernel; {
+            SECURITY = yes;
+            SECURITYFS = yes;
+            RUST = yes;
+            RUST_DEBUG_ASSERTIONS = no;
+            RUST_OVERFLOW_CHECKS = yes;
+            RUST_BUILD_ASSERT_ALLOW = no;
+          };
+        }))
+      {};
+
+  kernelPackages = pkgs.linuxPackagesFor upstreamKernel;
+in {
   imports = [ ./hardware-configuration.nix ];
 
-  # Der Standardkernel der verwendeten NixOS-Version wird genutzt.
+  boot.kernelPackages = kernelPackages;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
