@@ -26,9 +26,9 @@ grep -Fq "generation policy=" "$first_output" \
     || fail "Administrationsausgabe enthält keine Generationen."
 grep -Fq "FILE_OPEN_STATIC_POLICIES:" "$first_output" \
     || fail "Administrationsausgabe enthält keine statischen Policies."
-grep -Fq "enabled=1 entitlement=Deny" "$first_output" \
+grep -Fq "enabled=1 entitlement=deny" "$first_output" \
     || fail "Aktive Deny-Policy fehlt in der Administrationsausgabe."
-grep -Fq "resource=\"$TARGET_FILE\"" "$first_output" \
+grep -Fq "resource.path=\"$TARGET_FILE\"" "$first_output" \
     || fail "Die Testressource fehlt in der Administrationsausgabe."
 grep -Fq "ATTRIBUTES:" "$first_output" \
     || fail "Administrationsausgabe enthält keinen Attributabschnitt."
