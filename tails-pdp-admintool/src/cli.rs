@@ -1,28 +1,28 @@
-//! Lesende CLI-Kommandos und auswählbare Map-/Quelldateipfade.
+//! Read-only CLI commands with configurable map and source paths.
 //!
-//! Quelldateiverzeichnisse dienen der Namensauflösung für die Anzeige; die Runtime
-//! wird hierdurch nicht umkonfiguriert. Schreibende Policy-Kommandos sind nicht vorhanden.
+//! Source directories supply names for display. The tool leaves runtime
+//! configuration and policies untouched.
 
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-/// Standardpin für statische Policies.
+/// Default pin for static policies.
 pub const DEFAULT_FILE_OPEN_STATIC_PIN_PATH: &str =
     "/sys/fs/bpf/tails-pdp/FILE_OPEN_STATIC_POLICIES";
-/// Standardpin für Stream-Policies.
+/// Default pin for stream policies.
 pub const DEFAULT_FILE_OPEN_STREAM_PIN_PATH: &str =
     "/sys/fs/bpf/tails-pdp/FILE_OPEN_STREAM_POLICIES";
-/// Standardpin mit der aktiven Policygeneration.
+/// Default pin holding the active policy generation.
 pub const DEFAULT_POLICY_GENERATION_PIN_PATH: &str = "/sys/fs/bpf/tails-pdp/POLICY_GENERATION";
-/// Standardpin mit der aktiven Attributgeneration.
+/// Default pin holding the active attribute generation.
 pub const DEFAULT_ATTRIBUTE_GENERATION_PIN_PATH: &str =
     "/sys/fs/bpf/tails-pdp/ATTRIBUTE_GENERATION";
-/// Standardpin für strukturierte Attribute.
+/// Default pin for structured attributes.
 pub const DEFAULT_ATTRIBUTES_PIN_PATH: &str = "/sys/fs/bpf/tails-pdp/ATTRIBUTES";
-/// Standardverzeichnis zur ergänzenden Policy-Namensauflösung.
+/// Default directory for resolving policy names.
 pub const DEFAULT_POLICY_DIRECTORY: &str = "policies";
-/// Standardverzeichnis zur ergänzenden Attribut-Namensauflösung.
+/// Default directory for resolving attribute names.
 pub const DEFAULT_ATTRIBUTES_DIRECTORY: &str = "attributes";
 
 #[derive(Parser, Debug)]
@@ -31,50 +31,50 @@ pub const DEFAULT_ATTRIBUTES_DIRECTORY: &str = "attributes";
     arg_required_else_help = true,
     about = "Liest die aktuell geladenen tails-pdp Policies und Attribute aus gepinnten eBPF-Maps."
 )]
-/// Lesende Mapauswahl, Quelldateizuordnung und Anzeigekommando.
+/// Selects maps and source files for a read-only display command.
 pub struct Cli {
     #[arg(long, default_value = DEFAULT_FILE_OPEN_STATIC_PIN_PATH)]
-    /// Pfad der lesend zu öffnenden statischen Policyarray.
+    /// Path to the static policy array to open for reading.
     pub file_open_static_pin_path: PathBuf,
 
     #[arg(long, default_value = DEFAULT_FILE_OPEN_STREAM_PIN_PATH)]
-    /// Pfad der lesend zu öffnenden Stream-Policyarray.
+    /// Path to the stream policy array to open for reading.
     pub file_open_stream_pin_path: PathBuf,
 
     #[arg(long, default_value = DEFAULT_POLICY_GENERATION_PIN_PATH)]
-    /// Pfad der Policygeneration für die Auswahl der aktiven Bank.
+    /// Path to the policy generation map used to select the active bank.
     pub policy_generation_pin_path: PathBuf,
 
     #[arg(long, default_value = DEFAULT_ATTRIBUTE_GENERATION_PIN_PATH)]
-    /// Pfad der Attributgeneration für die Auswahl der aktiven Bank.
+    /// Path to the attribute generation map used to select the active bank.
     pub attribute_generation_pin_path: PathBuf,
 
     #[arg(long, default_value = DEFAULT_ATTRIBUTES_PIN_PATH)]
-    /// Pfad der strukturierten Attribut-HashMap.
+    /// Path to the structured attribute hash map.
     pub attributes_pin_path: PathBuf,
 
     #[arg(long, default_value = DEFAULT_POLICY_DIRECTORY)]
-    /// Policyquelldateien für Namensauflösung; kein Konfigurationsparameter der Runtime.
+    /// Policy source files used only to resolve display names.
     pub policy_dir: PathBuf,
 
     #[arg(long, default_value = DEFAULT_ATTRIBUTES_DIRECTORY)]
-    /// Attributquelldateien für Namensauflösung; verändert die Runtime nicht.
+    /// Attribute source files used only to resolve display names.
     pub attributes_dir: PathBuf,
 
     #[command(subcommand)]
-    /// Ausgewählte lesende Darstellung.
+    /// Selected read-only view.
     pub command: Command,
 }
 
 #[derive(Subcommand, Debug)]
-/// Unterstützte lesende CLI-Kommandos.
+/// Supported read-only CLI commands.
 pub enum Command {
-    /// Zeigt den allgemeinen geladenen Mapbestand.
+    /// Shows the inventory of loaded maps.
     Show,
-    /// Zeigt den aktiven Zustand.
+    /// Shows the active state.
     ShowActive,
-    /// Zeigt die ausgewählten Policies.
+    /// Shows the selected policies.
     ShowPolicies,
-    /// Zeigt die ausgewählten Attribute.
+    /// Shows the selected attributes.
     ShowAttributes,
 }

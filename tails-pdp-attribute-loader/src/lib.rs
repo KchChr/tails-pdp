@@ -1,11 +1,11 @@
-//! Pflegt Zeit und strukturierte Attribute für File-Open-Stream-Policies.
+//! Maintains the time and structured attributes used by file-open stream policies.
 //!
-//! Die Zeitmap enthält Unix-Sekunden. [`AttributeMaps`] kapselt die HashMap und aktive
-//! Generation; neue Dateiinhalte werden vor dem Bankwechsel validiert. Der Namensraum
-//! und die Objektidentität bestimmen System-, UID- und Ressourcenattribute.
-//! Alle Mapoperationen setzen vorhandene Linux-BPF-Pins und passende Rechte voraus.
-//! Fehler beim Erstladen verhindern den Runtime-Start; ungültige laufende Updates
-//! werden protokolliert und lassen die aktive Generation unverändert.
+//! The time map holds Unix seconds. [`AttributeMaps`] owns the hash map and
+//! active generation. New file contents are validated before switching banks.
+//! The namespace and object identity distinguish system, UID, and resource attributes.
+//! Map operations require existing Linux BPF pins and suitable permissions.
+//! An initial load failure prevents the runtime from starting. Invalid later
+//! updates are logged and leave the active generation unchanged.
 
 mod stream_attributes;
 mod time;

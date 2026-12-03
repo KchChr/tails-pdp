@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Kapitel 1: Das Enforcement erst nach dem nachgewiesenen LSM-Attach prüfen.
-# Der leere Policy-Stand zeigt das Allow-Verhalten ohne passende Deny-Policy.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 1: Check enforcement after verifying that the LSM hook is attached.
+# The empty policy set demonstrates allowance when no deny policy matches.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '1. Runtime starten und Ausgangszustand prüfen'
     chapter_section 'Ausgangslage' \

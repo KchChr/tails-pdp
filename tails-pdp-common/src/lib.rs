@@ -1,12 +1,12 @@
-//! Gemeinsame Datenrepräsentation und reine Policylogik für Kernel und Userspace.
+//! Shared data representation and pure policy logic for eBPF and userspace.
 //!
-//! Die Crate ist `no_std`; das Feature `user` ergänzt Aya-Map-Typen und die
-//! Linux-/Unix-Auflösung von Dateiidentitäten. Sie definiert die binäre Map-Schnittstelle:
-//! Feldreihenfolge, `repr(C)`-Padding und Enumwerte müssen auf beiden Seiten übereinstimmen.
-//! Statische Regeln kombinieren UID, Command und Gerät/Inode; Stream-Regeln ergänzen
-//! Zeitbedingungen und strukturierte Attributbedingungen. Deny hat Vorrang vor Permit.
+//! This crate is `no_std`. The `user` feature adds Aya map types and Linux/Unix
+//! file identity resolution. The crate defines the binary map interface.
+//! Field order, `repr(C)` padding, and enum values must agree on both sides.
+//! Static rules match UID, command, and device/inode. Stream rules add time
+//! conditions and structured attribute conditions. Deny overrides permit.
 //!
-//! # Beispiel
+//! # Example
 //!
 //! ```
 //! use tails_pdp_common::{policy_bank_offset, DecisionState, Entitlement};
@@ -17,11 +17,11 @@
 //! assert_eq!(decision.lsm_return_value(), -1);
 //! ```
 //!
-//! # Grenzen
+//! # Limitations
 //!
-//! Dateiidentitäten sind keine dauerhafte Bindung an einen Pfadnamen. Stringattribute
-//! werden als nicht kryptografische Hashwerte verglichen. Fehlende oder unpassende
-//! Bedingungen liefern keine passende Policy; dies ist von einer Deny-Entscheidung zu trennen.
+//! Replacing a file can change the identity associated with its path. String
+//! attributes are compared using noncryptographic hashes. Missing or unmatched
+//! conditions yield no policy match, which is distinct from a deny decision.
 
 #![no_std]
 
@@ -30,38 +30,38 @@ extern crate std;
 
 pub mod kernel_logging;
 
-/// Größe des festen Linux-Commandfelds in Byte einschließlich Nullbyte.
+/// Size of the fixed Linux command field in bytes, including the trailing NUL.
 pub const COMMAND_LEN: usize = 16;
 /// Linux task comm reserves one byte of its fixed-size field for the trailing NUL.
 pub const COMMAND_MAX_BYTES: usize = COMMAND_LEN - 1;
-/// Maximale Bytezahl der gespeicherten Ressourcenpfaddarstellung.
+/// Maximum size of the stored resource path in bytes.
 pub const RESOURCE_LEN: usize = 64;
-/// UID-Wildcard; dieser Wert passt auf jeden anfragenden Benutzer.
+/// UID wildcard that matches any requesting user.
 pub const ANY_SUBJECT: u32 = u32::MAX;
 
-/// Maximalzahl aktiver Regeln je Policyart und Generation.
+/// Maximum number of active rules per policy type and generation.
 pub const MAX_POLICIES: u32 = 16;
-/// Anzahl abwechselnd aktiver und beschreibbarer Policybänke.
+/// Number of policy banks that alternate between active and writable.
 pub const POLICY_BANK_COUNT: u32 = 2;
-/// Anzahl Map-Slots je Policybank.
+/// Number of map slots per policy bank.
 pub const POLICY_BANK_SIZE: u32 = MAX_POLICIES;
-/// Gesamte Arraykapazität einschließlich beider Policybänke.
+/// Total array capacity across both policy banks.
 pub const POLICY_MAP_MAX_ENTRIES: u32 = POLICY_BANK_COUNT * POLICY_BANK_SIZE;
-/// Kapazität der Map mit der aktiven Policygeneration.
+/// Capacity of the map holding the active policy generation.
 pub const POLICY_GENERATION_MAX_ENTRIES: u32 = 1;
-/// Anzahl generationenabhängiger Attributbänke.
+/// Number of generation-based attribute banks.
 pub const ATTRIBUTE_BANK_COUNT: u32 = 2;
-/// Gesamtkapazität der Attribut-HashMap einschließlich beider Bänke.
+/// Total capacity of the attribute hash map across both banks.
 pub const ATTRIBUTE_MAP_MAX_ENTRIES: u32 = 1024;
-/// Kapazität der Map mit der aktiven Attributgeneration.
+/// Capacity of the map holding the active attribute generation.
 pub const ATTRIBUTE_GENERATION_MAX_ENTRIES: u32 = 1;
-/// Maximalzahl strukturierter Bedingungen je Stream-Policy.
+/// Maximum number of structured conditions per stream policy.
 pub const MAX_ATTRIBUTE_CONDITIONS: usize = 4;
-/// Kleinster zulässiger Wert von `system.defcon`.
+/// Minimum valid value of `system.defcon`.
 pub const DEFCON_MIN_LEVEL: u32 = 1;
-/// Größter zulässiger Wert von `system.defcon`.
+/// Maximum valid value of `system.defcon`.
 pub const DEFCON_MAX_LEVEL: u32 = 5;
-/// Initialer DEFCON-Wert bei fehlender Systemattributdatei.
+/// Initial DEFCON value when the system attribute file is missing.
 pub const DEFAULT_DEFCON_LEVEL: u32 = DEFCON_MAX_LEVEL;
 
 /// Linux LSM return value used when this policy engine permits an operation.
@@ -69,37 +69,37 @@ pub const LSM_ALLOW: i32 = 0;
 /// Linux LSM return value used when this policy engine denies an operation (`-EPERM`).
 pub const LSM_DENY: i32 = -1;
 
-/// Arraykapazität für statische File-Open-Regeln, einschließlich inaktiver Bank.
+/// Array capacity for static file-open rules, including the inactive bank.
 pub const FILE_OPEN_STATIC_POLICY_MAX_ENTRIES: u32 = POLICY_MAP_MAX_ENTRIES;
-/// Arraykapazität für Stream-File-Open-Regeln, einschließlich inaktiver Bank.
+/// Array capacity for stream file-open rules, including the inactive bank.
 pub const FILE_OPEN_STREAM_POLICY_MAX_ENTRIES: u32 = POLICY_MAP_MAX_ENTRIES;
 
-/// Startslot der durch `generation` gewählten Policybank.
+/// Starting slot of the policy bank selected by `generation`.
 ///
-/// Gerade Generationen beginnen bei 0, ungerade bei [`POLICY_BANK_SIZE`].
+/// Even generations start at 0 and odd generations at [`POLICY_BANK_SIZE`].
 pub const fn policy_bank_offset(generation: u32) -> u32 {
     (generation % POLICY_BANK_COUNT) * POLICY_BANK_SIZE
 }
 
-/// Bankkennung der aktiven Attributgeneration (Generation modulo Bankanzahl).
+/// Bank identifier for the active attribute generation (generation modulo bank count).
 pub const fn attribute_bank(generation: u32) -> u32 {
     generation % ATTRIBUTE_BANK_COUNT
 }
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Ergebnis einer passenden Policy; [`DecisionState`] kombiniert mehrere Ergebnisse.
+/// Result of a matching policy. [`DecisionState`] combines multiple results.
 pub enum Entitlement {
-    /// Erlaubendes Entitlement; ein anderes passendes Deny hat weiterhin Vorrang.
+    /// Allows the request unless another matching policy denies it.
     Permit = 0,
-    /// Ablehnendes Entitlement.
+    /// Denies the request.
     Deny = 1,
 }
 
 impl Entitlement {
-    /// Kodiert das Entitlement als Zustandsflag: Permit ist 0, Deny ist 1.
+    /// Encodes the entitlement as a state flag: permit is 0 and deny is 1.
     ///
-    /// Dies ist kein Linux-Rückgabewert; dafür dient [`DecisionState::lsm_return_value`].
+    /// Use [`DecisionState::lsm_return_value`] to obtain the Linux return value.
     pub const fn decision(self) -> i32 {
         match self {
             Self::Permit => 0,
@@ -110,80 +110,80 @@ impl Entitlement {
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Binär kodierte Aktion; nur `FileOpen = 1` ist implementiert.
+/// Binary action code. The implemented action is `FileOpen = 1`.
 pub enum PolicyAction {
-    /// Dateiöffnung, mit unveränderlicher ABI-Kennung 1.
+    /// Opens a file. The ABI fixes this action code at 1.
     FileOpen = 1,
 }
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Zeitkomponente einer Stream-Bedingung; UTC-Werte stammen aus [`PolicyTime`].
+/// Time component of a stream condition. UTC values come from [`PolicyTime`].
 pub enum StreamAttribute {
-    /// Unix-Sekunden, optional modulo Divisor.
+    /// Unix seconds, optionally reduced modulo a divisor.
     Time = 1,
-    /// UTC-Stunde.
+    /// UTC hour.
     Hour = 2,
-    /// UTC-Minute.
+    /// UTC minute.
     Minute = 3,
-    /// UTC-Sekunde.
+    /// UTC second.
     Second = 4,
 }
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Vergleichsoperator für numerische Bedingungen; Strings unterstützen nur Gleichheit.
+/// Comparison operator for numeric conditions. Strings support equality only.
 pub enum StreamOperator {
-    /// Linke Seite ist kleiner.
+    /// The left side is less than the right side.
     LessThan = 1,
-    /// Linke Seite ist kleiner oder gleich.
+    /// The left side is less than or equal to the right side.
     LessThanOrEqual = 2,
-    /// Beide Seiten sind gleich.
+    /// Both sides are equal.
     Equal = 3,
-    /// Linke Seite ist größer oder gleich.
+    /// The left side is greater than or equal to the right side.
     GreaterThanOrEqual = 4,
-    /// Linke Seite ist größer.
+    /// The left side is greater than the right side.
     GreaterThan = 5,
 }
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Geltungsbereich eines Attributs; bestimmt die Objektidentität des Map-Schlüssels.
+/// Attribute scope, which determines the object identity in the map key.
 pub enum AttributeNamespace {
-    /// Globale Attribute ohne requestabhängiges Objekt.
+    /// Global attributes independent of the requested object.
     System = 1,
-    /// Attribute der anfragenden UID.
+    /// Attributes of the requesting UID.
     Subject = 2,
-    /// Attribute der Dateiidentität.
+    /// Attributes of the file identity.
     Resource = 3,
 }
 
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Typkennung für Map-Werte und Policybedingungen; Typkonflikte passen nicht.
+/// Type tag for map values and policy conditions. Type mismatches fail to match.
 pub enum AttributeValueKind {
-    /// Vorzeichenloser numerischer Wert.
+    /// Unsigned numeric value.
     Number = 1,
-    /// Stringhash.
+    /// String hash.
     String = 2,
-    /// Boolescher Wert, kodiert als 0/1.
+    /// Boolean value encoded as 0 or 1.
     Bool = 3,
 }
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Zwei deterministische 64-Bit-Hashkomponenten für Namen und Stringwerte.
+/// Two deterministic 64-bit hash components for names and string values.
 ///
-/// Dies ist kein kryptografischer Hash und keine Garantie gegen Kollisionen.
+/// The hash is noncryptographic and can produce collisions.
 pub struct AttributeHash {
-    /// Erste 64-Bit-Hashkomponente.
+    /// First 64-bit hash component.
     pub low: u64,
-    /// Zweite 64-Bit-Hashkomponente.
+    /// Second 64-bit hash component.
     pub high: u64,
 }
 
 impl AttributeHash {
-    /// Erzeugt einen Nullhash für unbenutzte oder deaktivierte Felder.
+    /// Creates a zero hash for unused or disabled fields.
     pub const fn zero() -> Self {
         Self { low: 0, high: 0 }
     }
@@ -191,25 +191,25 @@ impl AttributeHash {
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Binärer HashMap-Schlüssel aus Bank, Namensraum, Objektidentität und Attributname.
+/// Binary hash map key containing the bank, namespace, object identity, and attribute name hash.
 ///
-/// Mit [`attribute_object_ids`] wird die passende Objektidentität gebildet.
+/// Use [`attribute_object_ids`] to construct the matching object identity.
 pub struct AttributeKey {
-    /// Generationengewählte Bankkennung.
+    /// Bank identifier selected by the generation.
     pub bank: u32,
-    /// Numerische Kennung des Attributnamensraums.
+    /// Numeric identifier of the attribute namespace.
     pub namespace: u32,
-    /// Erste Objektkennung: 0, UID oder Kernel-Gerätenummer, je nach Namensraum.
+    /// First object identifier: 0, UID, or kernel device number, depending on the namespace.
     pub object_id_primary: u64,
-    /// Zweite Objektkennung: Ressourcen-Inode oder 0.
+    /// Second object identifier: resource inode or 0.
     pub object_id_secondary: u64,
-    /// Hash des Attributnamens ohne Namensraumprefix.
+    /// Hash of the attribute name without the namespace prefix.
     pub name_hash: AttributeHash,
 }
 
 impl AttributeKey {
-    /// Bildet einen Map-Schlüssel. `bank` wählt die Generation; `namespace` und
-    /// beide Objektkennungen müssen zu [`attribute_object_ids`] passen.
+    /// Builds a map key. `bank` selects the generation. The namespace and both
+    /// object identifiers must agree with [`attribute_object_ids`].
     pub const fn new(
         bank: u32,
         namespace: AttributeNamespace,
@@ -229,20 +229,20 @@ impl AttributeKey {
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Binärer Wert: Zahl/Bool im Zahlenfeld oder Stringhash, ausgewählt durch `kind`.
+/// Binary value selected by `kind`: a number, a boolean encoded in the numeric field, or a string hash.
 pub struct AttributeValue {
-    /// Typkennung des kodierten Werts.
+    /// Type tag of the encoded value.
     pub kind: AttributeValueKind,
-    /// Explizites ABI-Padding; Konstruktoren initialisieren es mit Nullen.
+    /// Explicit ABI padding initialized to zero by the constructors.
     pub _pad: [u8; 7],
-    /// Zahlenwert bzw. Bool-Kodierung 0/1; bei Stringwerten unbenutzt.
+    /// Numeric value or boolean encoded as 0 or 1. Unused for string values.
     pub number: u64,
-    /// Hash eines Stringwerts; bei Zahlen und Bool unbenutzt.
+    /// Hash of a string value. Unused for numbers and booleans.
     pub hash: AttributeHash,
 }
 
 impl AttributeValue {
-    /// Kodiert eine vorzeichenlose Zahl; das unbenutzte Hashfeld bleibt null.
+    /// Encodes an unsigned number and leaves the unused hash field zeroed.
     pub const fn number(value: u64) -> Self {
         Self {
             kind: AttributeValueKind::Number,
@@ -252,7 +252,7 @@ impl AttributeValue {
         }
     }
 
-    /// Kodiert `false` als 0 und `true` als 1 mit Bool-Typkennung.
+    /// Encodes `false` as 0 and `true` as 1 using the boolean type tag.
     pub const fn bool(value: bool) -> Self {
         Self {
             kind: AttributeValueKind::Bool,
@@ -262,9 +262,9 @@ impl AttributeValue {
         }
     }
 
-    /// Kodiert einen zuvor mit [`attribute_hash`] gebildeten Stringhash.
+    /// Encodes a string hash computed by [`attribute_hash`].
     ///
-    /// Der Originalstring ist nicht Bestandteil der Kernelmap.
+    /// The kernel map stores only the string hash.
     pub const fn string(hash: AttributeHash) -> Self {
         Self {
             kind: AttributeValueKind::String,
@@ -277,28 +277,28 @@ impl AttributeValue {
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Binäre strukturierte Policybedingung; nur Slots unterhalb des Bedingungszählers sind aktiv.
+/// Binary structured policy condition. Only slots below the condition count are active.
 pub struct AttributeCondition {
-    /// Numerische Kennung des Attributnamensraums.
+    /// Numeric identifier of the attribute namespace.
     pub namespace: AttributeNamespace,
-    /// Anzuwendender Vergleichsoperator.
+    /// Comparison operator to apply.
     pub operator: StreamOperator,
-    /// Erwarteter Typ des Attributwerts.
+    /// Expected attribute value type.
     pub value_kind: AttributeValueKind,
-    /// Explizites ABI-Padding; Konstruktoren initialisieren es mit Nullen.
+    /// Explicit ABI padding initialized to zero by the constructors.
     pub _pad: [u8; 5],
-    /// Hash des Attributnamens ohne Namensraumprefix.
+    /// Hash of the attribute name without the namespace prefix.
     pub name_hash: AttributeHash,
-    /// Numerische rechte Vergleichsseite einschließlich Bool-Kodierung.
+    /// Numeric right-hand operand, including encoded booleans.
     pub value_number: u64,
-    /// Stringhash der rechten Vergleichsseite.
+    /// String hash of the right-hand operand.
     pub value_hash: AttributeHash,
 }
 
 impl AttributeCondition {
-    /// Nullinitialisiert einen unbenutzten Bedingungsslot.
+    /// Initializes an unused condition slot to zero.
     ///
-    /// Ob ein Slot ausgewertet wird, bestimmt der Bedingungszähler der Policy.
+    /// The policy's condition count determines whether a slot is evaluated.
     pub const fn disabled() -> Self {
         Self {
             namespace: AttributeNamespace::System,
@@ -312,15 +312,15 @@ impl AttributeCondition {
     }
 }
 
-/// Hasht die UTF-8-Bytes eines Attributnamens oder Stringwerts identisch auf beiden Seiten.
+/// Hashes the UTF-8 bytes of an attribute name or string value identically on both sides.
 pub fn attribute_hash(value: &str) -> AttributeHash {
     attribute_hash_bytes(value.as_bytes())
 }
 
-/// Bildet zwei deterministische, FNV-basierte 64-Bit-Komponenten mit umschlagender Arithmetik.
+/// Computes two deterministic FNV-based 64-bit components using wrapping arithmetic.
 ///
-/// `bytes` wird unverändert verarbeitet; Normalisierung und kryptografische
-/// Kollisionsfreiheit werden nicht zugesichert.
+/// The function hashes `bytes` as supplied, without normalization, and provides
+/// no cryptographic collision resistance.
 pub fn attribute_hash_bytes(bytes: &[u8]) -> AttributeHash {
     const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
     let mut low = 0xcbf2_9ce4_8422_2325u64;
@@ -345,18 +345,18 @@ pub fn attribute_hash_bytes(bytes: &[u8]) -> AttributeHash {
 /// enforcement paths use identical conversion logic.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct PolicyTime {
-    /// Sekunden seit Unix-Epoch als gemeinsame Zeitbasis.
+    /// Seconds since the Unix epoch, used as the shared time base.
     pub unix_seconds: u64,
-    /// UTC-Stunde von 0 bis 23.
+    /// UTC hour from 0 to 23.
     pub hour: u8,
-    /// UTC-Minute von 0 bis 59.
+    /// UTC minute from 0 to 59.
     pub minute: u8,
-    /// UTC-Sekunde von 0 bis 59.
+    /// UTC second from 0 to 59.
     pub second: u8,
 }
 
 impl PolicyTime {
-    /// Leitet UTC-Stunde, -Minute und -Sekunde aus Unix-Sekunden ab, ohne lokale Zeitzone.
+    /// Derives the UTC hour, minute, and second from Unix seconds without using the local time zone.
     pub const fn from_unix_seconds(unix_seconds: u64) -> Self {
         Self {
             unix_seconds,
@@ -380,17 +380,17 @@ fn fixed_name<const N: usize>(name: &str) -> [u8; N] {
     value
 }
 
-/// Kopiert UTF-8-Bytes in das feste Commandfeld und füllt den Rest mit Nullen.
+/// Copies UTF-8 bytes into the fixed command field and zeroes the rest.
 ///
-/// Überlange Eingaben werden byteweise abgeschnitten, nicht validiert. Der Parser
-/// begrenzt Commands deshalb auf [`COMMAND_MAX_BYTES`]; dieser Helfer allein tut das nicht.
+/// Overlong input is truncated at the byte limit without validation. The parser
+/// enforces [`COMMAND_MAX_BYTES`] separately.
 pub fn command_name(name: &str) -> [u8; COMMAND_LEN] {
     fixed_name(name)
 }
 
-/// Kopiert einen Pfad byteweise in das feste Ressourcenfeld; Überlänge wird abgeschnitten.
+/// Copies path bytes into the fixed resource field and truncates overlong paths.
 ///
-/// Die Policyvalidierung muss die Länge vor diesem Aufruf prüfen.
+/// Policy validation must check the length before calling this function.
 pub fn resource_name(name: &str) -> [u8; RESOURCE_LEN] {
     fixed_name(name)
 }
@@ -404,7 +404,7 @@ fn fixed_string_len(bytes: &[u8]) -> usize {
 }
 
 #[cfg(feature = "user")]
-/// Wandelt ein Userspace-`dev_t` in die im Kernel verglichene Major-/Minor-Kodierung um.
+/// Converts a userspace `dev_t` to the major/minor encoding used for kernel comparisons.
 pub fn encode_kernel_dev_t(device: u64) -> u64 {
     let major = libc::major(device) as u64;
     let minor = libc::minor(device) as u64;
@@ -413,34 +413,34 @@ pub fn encode_kernel_dev_t(device: u64) -> u64 {
 
 #[repr(C)]
 #[derive(Copy, Clone)]
-/// Binäre statische File-Open-Policy für UID, Command und Dateiidentität.
+/// Binary static file-open policy for UID, command, and file identity.
 ///
-/// `new` erzeugt eine ungelöste Pfadangabe. Vor Aktivierung muss ein nicht leerer
-/// Ressourcenpfad mit der Userspace-Methode `resolve_resource_identity` aufgelöst werden.
-/// Ein nicht aufgelöster Pfad besitzt sonst die Identitäts-Wildcard `(0, 0)`.
+/// `new` creates a policy with an unresolved path. Before activation, resolve
+/// a nonempty resource path with the userspace method `resolve_resource_identity`.
+/// An unresolved path still has the wildcard identity `(0, 0)`.
 pub struct FileOpenStaticPolicy {
-    /// Entitlement bei vollständig passender Policy.
+    /// Entitlement returned when the policy matches.
     pub entitlement: Entitlement,
-    /// Binäre Aktionskennung; derzeit ausschließlich FileOpen.
+    /// Binary action code. Currently only `FileOpen` is supported.
     pub action: PolicyAction,
-    /// 0 deaktiviert den Slot; ein Wert ungleich 0 aktiviert ihn.
+    /// Zero disables the slot. A nonzero value enables it.
     pub enabled: u8,
-    /// Explizites ABI-Padding; Konstruktoren initialisieren es mit Nullen.
+    /// Explicit ABI padding initialized to zero by the constructors.
     pub _pad: u8,
-    /// UID-Filter; [`ANY_SUBJECT`] passt auf jeden Benutzer.
+    /// UID filter. [`ANY_SUBJECT`] matches any user.
     pub subject: u32,
-    /// Kernel-Commandbytes; ein führendes Nullbyte bezeichnet bei Policies die Wildcard.
+    /// Kernel command bytes. A leading NUL denotes a policy wildcard.
     pub command: [u8; COMMAND_LEN],
-    /// Gespeicherte Pfadbytes für Userspace-Auflösung; die Evaluierung nutzt Gerät/Inode.
+    /// Path bytes for userspace resolution. Evaluation uses the device and inode.
     pub resource: [u8; RESOURCE_LEN],
-    /// Kernel-kodierte Gerätenummer der Ressource.
+    /// Kernel-encoded device number of the resource.
     pub resource_device: u64,
-    /// Inode der Ressource.
+    /// Inode number of the resource.
     pub resource_inode: u64,
 }
 
 impl FileOpenStaticPolicy {
-    /// Erzeugt einen deaktivierten Map-Slot, der bei der Evaluierung nicht passt.
+    /// Creates a disabled map slot that never matches.
     pub const fn disabled() -> Self {
         Self {
             entitlement: Entitlement::Permit,
@@ -455,9 +455,9 @@ impl FileOpenStaticPolicy {
         }
     }
 
-    /// Erzeugt eine aktivierte statische Regel. `subject` kann [`ANY_SUBJECT`] sein;
-    /// leere Commands und leere Ressourcen sind Wildcards. Längen werden hier nicht geprüft.
-    /// Die Dateiidentität eines nicht leeren Pfads muss vor dem Schreiben aufgelöst werden.
+    /// Creates an enabled static rule. `subject` can be [`ANY_SUBJECT`].
+    /// Empty commands and resources are wildcards. The constructor skips length validation.
+    /// Resolve the file identity of a nonempty path before writing the rule.
     pub fn new(entitlement: Entitlement, subject: u32, command: &str, resource: &str) -> Self {
         Self {
             entitlement,
@@ -472,20 +472,20 @@ impl FileOpenStaticPolicy {
         }
     }
 
-    /// Prüft, ob Gerät und Inode beide null sind und damit jede Ressource passen kann.
+    /// Checks whether both device and inode are zero, allowing any resource to match.
     pub const fn matches_any_resource(&self) -> bool {
         self.resource_device == 0 && self.resource_inode == 0
     }
 
     #[cfg(feature = "user")]
-    /// Löst den gespeicherten Pfad mit Dateimetadaten in Kernel-Gerätenummer und Inode auf.
+    /// Resolves the stored path to a kernel device number and inode using file metadata.
     ///
-    /// Ein leerer Pfad erhält die Wildcard `(0, 0)`.
+    /// An empty path keeps the wildcard `(0, 0)`.
     ///
     /// # Errors
     ///
-    /// Liefert einen I/O-Fehler bei ungültigem UTF-8, fehlender Datei oder nicht lesbaren
-    /// Metadaten. Eine spätere Dateiersetzung wird nicht automatisch nachverfolgt.
+    /// Returns an I/O error for invalid UTF-8, a missing file, or unreadable metadata.
+    /// Later file replacements do not update the stored identity automatically.
     pub fn resolve_resource_identity(mut self) -> std::io::Result<Self> {
         use std::{fs, io, os::unix::fs::MetadataExt, str};
 
@@ -511,47 +511,47 @@ impl FileOpenStaticPolicy {
 
 #[repr(C)]
 #[derive(Copy, Clone)]
-/// Binäre File-Open-Policy mit statischen Filtern, optionaler Zeitbedingung und Attributbedingungen.
+/// Binary file-open policy with static filters, an optional time condition, and attribute conditions.
 ///
-/// Höchstens vier Attributbedingungen und eine Zeitbedingung werden ausgewertet.
-/// Die Ressourcenidentität muss vor Aktivierung wie bei [`FileOpenStaticPolicy`] aufgelöst sein.
+/// Evaluation checks up to four attribute conditions and one time condition.
+/// Resolve the resource identity before activation as for [`FileOpenStaticPolicy`].
 pub struct FileOpenStreamPolicy {
-    /// Entitlement bei vollständig passender Policy.
+    /// Entitlement returned when the policy matches.
     pub entitlement: Entitlement,
-    /// Binäre Aktionskennung; derzeit ausschließlich FileOpen.
+    /// Binary action code. Currently only `FileOpen` is supported.
     pub action: PolicyAction,
-    /// Für die optionale Zeitbedingung ausgewählte Zeitkomponente.
+    /// Time component selected for the optional time condition.
     pub attribute: StreamAttribute,
-    /// Anzuwendender Vergleichsoperator.
+    /// Comparison operator to apply.
     pub operator: StreamOperator,
-    /// 0 deaktiviert den Slot; ein Wert ungleich 0 aktiviert ihn.
+    /// Zero disables the slot. A nonzero value enables it.
     pub enabled: u8,
-    /// 0 überspringt die Zeitbedingung; ungleich 0 wertet sie aus.
+    /// Zero skips the time condition. A nonzero value evaluates it.
     pub stream_condition_enabled: u8,
-    /// Anzahl aktiver Slots in `attribute_conditions`, höchstens [`MAX_ATTRIBUTE_CONDITIONS`].
+    /// Number of active slots in `attribute_conditions`, up to [`MAX_ATTRIBUTE_CONDITIONS`].
     pub attribute_condition_count: u8,
-    /// Explizites ABI-Padding; Konstruktoren initialisieren es mit Nullen.
+    /// Explicit ABI padding initialized to zero by the constructors.
     pub _pad: u8,
-    /// UID-Filter; [`ANY_SUBJECT`] passt auf jeden Benutzer.
+    /// UID filter. [`ANY_SUBJECT`] matches any user.
     pub subject: u32,
-    /// Kernel-Commandbytes; ein führendes Nullbyte bezeichnet bei Policies die Wildcard.
+    /// Kernel command bytes. A leading NUL denotes a policy wildcard.
     pub command: [u8; COMMAND_LEN],
-    /// Gespeicherte Pfadbytes für Userspace-Auflösung; die Evaluierung nutzt Gerät/Inode.
+    /// Path bytes for userspace resolution. Evaluation uses the device and inode.
     pub resource: [u8; RESOURCE_LEN],
-    /// Kernel-kodierte Gerätenummer der Ressource.
+    /// Kernel-encoded device number of the resource.
     pub resource_device: u64,
-    /// Inode der Ressource.
+    /// Inode number of the resource.
     pub resource_inode: u64,
-    /// Divisor der Unixzeit-Bedingung; bei UTC-Komponenten unbenutzt.
+    /// Divisor for the Unix time condition. Unused for UTC components.
     pub modulo: u64,
-    /// Rechte Vergleichsseite der Zeitbedingung.
+    /// Right-hand operand of the comparison.
     pub value: u64,
-    /// Feste Bedingungsslots; der Zähler bestimmt die ausgewertete Teilmenge.
+    /// Fixed condition slots. The count determines which slots are evaluated.
     pub attribute_conditions: [AttributeCondition; MAX_ATTRIBUTE_CONDITIONS],
 }
 
 impl FileOpenStreamPolicy {
-    /// Erzeugt einen deaktivierten Stream-Map-Slot mit unbenutzten Bedingungen.
+    /// Creates a disabled stream map slot with unused conditions.
     pub const fn disabled() -> Self {
         Self {
             entitlement: Entitlement::Permit,
@@ -573,10 +573,10 @@ impl FileOpenStreamPolicy {
         }
     }
 
-    /// Erzeugt eine aktive Regel ohne Zeitbedingung und mit null aktiven Attributbedingungen.
+    /// Creates an enabled rule with no time condition and zero active attribute conditions.
     ///
-    /// Der Loader ergänzt Attributbedingungen und löst den Ressourcenpfad vor Aktivierung auf.
-    /// UID-/Command-/Ressourcen-Wildcards entsprechen [`FileOpenStaticPolicy::new`].
+    /// The loader adds attribute conditions and resolves the resource path before activation.
+    /// UID, command, and resource wildcards follow [`FileOpenStaticPolicy::new`].
     pub fn stream(entitlement: Entitlement, subject: u32, command: &str, resource: &str) -> Self {
         Self {
             entitlement,
@@ -598,11 +598,11 @@ impl FileOpenStreamPolicy {
         }
     }
 
-    /// Erzeugt eine aktive Zeitregel mit `unix_seconds % modulo` als linker Vergleichsseite.
+    /// Creates an enabled time rule with `unix_seconds % modulo` as the left-hand operand.
     ///
-    /// `operator` vergleicht den Rest mit `value`. Bei `modulo == 0` passt die Zeitbedingung
-    /// nicht. `subject`, `command` und `resource` sind zusätzliche statische Filter;
-    /// Längenprüfung und Ressourcenauflösung sind Aufgaben des Loaders.
+    /// `operator` compares the remainder with `value`. A zero `modulo` prevents
+    /// a time match. `subject`, `command`, and `resource` are additional static filters.
+    /// The loader validates lengths and resolves the resource identity.
     pub fn time(
         entitlement: Entitlement,
         subject: u32,
@@ -632,18 +632,18 @@ impl FileOpenStreamPolicy {
         }
     }
 
-    /// Prüft die Identitäts-Wildcard `(Gerät, Inode) == (0, 0)`.
+    /// Checks for the wildcard device/inode pair `(0, 0)`.
     pub const fn matches_any_resource(&self) -> bool {
         self.resource_device == 0 && self.resource_inode == 0
     }
 
     #[cfg(feature = "user")]
-    /// Löst den Ressourcenpfad wie bei der statischen Policy in Gerät und Inode auf.
+    /// Resolves the resource path to a device and inode, as for the static policy.
     ///
     /// # Errors
     ///
-    /// Fehlerhafte UTF-8-Pfade und Metadaten-/Dateizugriffsfehler werden zurückgegeben.
-    /// Ein leerer Pfad wird als Wildcard behandelt.
+    /// Returns errors for invalid UTF-8 paths, inaccessible files, or unreadable metadata.
+    /// An empty path is treated as a wildcard.
     pub fn resolve_resource_identity(mut self) -> std::io::Result<Self> {
         use std::{fs, io, os::unix::fs::MetadataExt, str};
 
@@ -668,20 +668,20 @@ impl FileOpenStreamPolicy {
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Gesammelte Entitlements eines Requests und dessen Policygeneration.
+/// Collected entitlements for a request and its policy generation.
 ///
-/// Deny-Overrides erlaubt einen Request nur, wenn kein passendes Deny aufgezeichnet ist.
+/// Deny-overrides allows a request only if no matching deny was recorded.
 pub struct DecisionState {
-    /// Flag für mindestens ein passendes Deny.
+    /// Flag for at least one matching deny.
     pub deny: u32,
-    /// Flag für mindestens ein passendes Permit.
+    /// Flag for at least one matching permit.
     pub permit: u32,
-    /// Policygeneration dieser Auswertung; kein Entitlement.
+    /// Policy generation used for this evaluation.
     pub generation: u32,
 }
 
 impl DecisionState {
-    /// Erzeugt einen leeren Entscheidungszustand für Generation 0.
+    /// Creates an empty decision state for generation 0.
     pub const fn empty() -> Self {
         Self {
             deny: 0,
@@ -690,7 +690,7 @@ impl DecisionState {
         }
     }
 
-    /// Beginnt eine Auswertung ohne passende Entitlements für die übergebene Generation.
+    /// Starts an evaluation with no matching entitlements for the given generation.
     pub const fn empty_for_generation(generation: u32) -> Self {
         Self {
             deny: 0,
@@ -699,7 +699,7 @@ impl DecisionState {
         }
     }
 
-    /// Merkt ein passendes Entitlement, ohne bereits gesetzte Permit-/Deny-Flags zu löschen.
+    /// Records a matching entitlement while preserving existing permit and deny flags.
     pub fn record(&mut self, entitlement: Entitlement) {
         match entitlement {
             Entitlement::Deny => self.deny = 1,
@@ -707,9 +707,9 @@ impl DecisionState {
         }
     }
 
-    /// Vereinigt Entitlement-Flags mit `other`; die eigene Generation bleibt unverändert.
+    /// Merges entitlement flags from `other` and preserves this state's generation.
     ///
-    /// Der Aufrufer muss bei Bedarf die Generationszuordnung selbst sicherstellen.
+    /// The caller must verify that the generations agree when required.
     pub fn merge(&mut self, other: Self) {
         if other.deny != 0 {
             self.deny = 1;
@@ -726,19 +726,19 @@ impl DecisionState {
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-/// Ausgewählte Requestdaten für dieselbe Auswertung im Kernel und im Userspace.
+/// Request data used by the same evaluation logic in eBPF and userspace.
 pub struct FileOpenRequest {
-    /// UID-Filter; [`ANY_SUBJECT`] passt auf jeden Benutzer.
+    /// UID filter. [`ANY_SUBJECT`] matches any user.
     pub subject: u32,
-    /// Kernel-Commandbytes; ein führendes Nullbyte bezeichnet bei Policies die Wildcard.
+    /// Kernel command bytes. A leading NUL denotes a policy wildcard.
     pub command: [u8; COMMAND_LEN],
-    /// Kernel-kodierte Gerätenummer der Ressource.
+    /// Kernel-encoded device number of the resource.
     pub resource_device: u64,
-    /// Inode der Ressource.
+    /// Inode number of the resource.
     pub resource_inode: u64,
 }
 
-/// Vergleicht die vorzeichenlosen Werte `left` und `right` gemäß `operator`.
+/// Compares the unsigned values `left` and `right` using `operator`.
 pub fn matches_stream_operator(operator: StreamOperator, left: u64, right: u64) -> bool {
     match operator {
         StreamOperator::LessThan => left < right,
@@ -816,10 +816,10 @@ fn stream_entitlement(
     }
 }
 
-/// Prüft Typ und Vergleich einer strukturierten Bedingung gegen einen vorhandenen Wert.
+/// Checks the type and comparison of a structured condition against an existing value.
 ///
-/// Typkonflikte liefern `false`. Zahlen und Bool werden numerisch verglichen;
-/// Stringhashes passen nur bei Gleichheit. Fehlende Map-Werte behandelt der Aufrufer.
+/// A type mismatch returns `false`. Numbers and booleans are compared numerically.
+/// String hashes match only on equality. The caller handles missing map values.
 pub fn matches_attribute_condition(condition: &AttributeCondition, value: &AttributeValue) -> bool {
     if condition.value_kind != value.kind {
         return false;
@@ -838,7 +838,7 @@ pub fn matches_attribute_condition(condition: &AttributeCondition, value: &Attri
     }
 }
 
-/// Wählt die Objektidentität: System `(0, 0)`, Subject `(UID, 0)`, Resource `(Gerät, Inode)`.
+/// Selects the object identity: system `(0, 0)`, subject `(UID, 0)`, or resource `(device, inode)`.
 pub const fn attribute_object_ids(
     namespace: AttributeNamespace,
     subject: u32,
@@ -852,10 +852,10 @@ pub const fn attribute_object_ids(
     }
 }
 
-/// Liefert das Entitlement, wenn aktivierte Regel, UID, Command und Dateiidentität passen.
+/// Returns the entitlement if the enabled rule matches the UID, command, and file identity.
 ///
-/// `None` bezeichnet eine nicht passende/deaktivierte Regel und ist kein Deny.
-/// Die Kombination mehrerer Ergebnisse erfolgt getrennt in [`DecisionState`].
+/// `None` indicates a disabled or nonmatching rule.
+/// [`DecisionState`] combines results from multiple rules.
 pub fn evaluate_file_open_static_policy(
     request: &FileOpenRequest,
     policy: &FileOpenStaticPolicy,
@@ -880,9 +880,9 @@ pub fn evaluate_file_open_static_policy(
     Some(policy.entitlement)
 }
 
-/// Prüft Aktivierung und statische Requestfilter einer Stream-Policy.
+/// Checks whether a stream policy is enabled and matches the static request filters.
 ///
-/// Zeit und dynamische Attribute sind zusätzliche, separat zu prüfende Bedingungen.
+/// Time and dynamic attribute conditions are checked separately.
 pub fn file_open_stream_policy_applies_to_request(
     request: &FileOpenRequest,
     policy: &FileOpenStreamPolicy,
@@ -907,11 +907,11 @@ pub fn file_open_stream_policy_applies_to_request(
     true
 }
 
-/// Wertet die optionale Zeitbedingung aus und liefert das Entitlement bei Übereinstimmung.
+/// Evaluates the optional time condition and returns the entitlement on a match.
 ///
-/// Ohne aktivierte Zeitbedingung wird das Entitlement unmittelbar zurückgegeben.
-/// Statische Requestfilter und Attributbedingungen werden hier nicht geprüft.
-/// Der historische Name bezeichnet weiterhin aktiv verwendete Logik.
+/// If the time condition is disabled, returns the entitlement immediately.
+/// Static request filters and attribute conditions are checked elsewhere.
+/// The historical name refers to logic still in use.
 pub fn file_open_stream_legacy_entitlement(
     current_time: PolicyTime,
     policy: &FileOpenStreamPolicy,
@@ -930,11 +930,11 @@ pub fn file_open_stream_legacy_entitlement(
     stream_entitlement(policy.entitlement, &evaluation)
 }
 
-/// Wertet Requestfilter und Zeit einer Stream-Policy ohne dynamische Bedingungen aus.
+/// Evaluates the request filters and time of a stream policy without dynamic conditions.
 ///
-/// `None` wird auch bei vorhandenen dynamischen Bedingungen zurückgegeben, weil
-/// dieser reine Helfer keine Map-Abfrage durchführt. Kernel und PEP kombinieren
-/// Requestfilter, Attributabfrage und Zeit deshalb separat.
+/// A policy with dynamic conditions also returns `None` because this pure
+/// helper cannot query maps. The eBPF program and PEP combine request
+/// filtering, attribute lookup, and time evaluation separately.
 pub fn evaluate_file_open_stream_policy(
     request: &FileOpenRequest,
     current_time: PolicyTime,

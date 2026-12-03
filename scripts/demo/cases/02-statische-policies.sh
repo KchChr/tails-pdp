@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Kapitel 2: Echte Programme und Benutzeridentitäten variieren jeweils einen Filter.
-# Vor der Policy werden beide Benutzer geprüft, damit normale Dateirechte den Vergleich nicht verfälschen.
-# Der Hardlink belegt zusätzlich den Abgleich über Gerät und Inode.
+# Chapter 2: Real programs and user identities vary one filter at a time.
+# Check both users before applying the policy so ordinary file permissions do not affect the comparison.
+# The hard link also demonstrates matching by device and inode.
 
     chapter_start '2. Statische Policies: Kommando, Benutzer und Ressource'
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         "relevante Dateien:
   $target
@@ -22,7 +22,7 @@
     #run_cmd "stat -Lc 'Device (Major:Minor): %Hd:%Ld | Inode: %i' $(printf '%q' "$target")"
     run_cmd "cat $(printf '%q' "$target")"
 
-    #Seite 2
+    #Page 2
     step 'Auch der Vergleichsbenutzer muss die Datei ohne Policy lesen können.'
     comparison_user="$(id -un "$comparison_uid")"
     run_cmd "sudo -u $(printf '%q' "$comparison_user") -- id -u"
@@ -30,7 +30,7 @@
     run_cmd "sudo -u $(printf '%q' "$comparison_user") -- cat $(printf '%q' "$target")"
 
 
-    #Seite 3
+    #Page 3
     step "Die Deny-Policy für subject.uid == ${UID}, command == \"cat\" und die geschützte Ressource wird veröffentlicht."
     policy scoped deny "    subject.uid == $UID;" cat
     admin show-active
@@ -46,7 +46,7 @@
     fi
 
 
-    #Seite 4
+    #Page 4
     step "Nur der Benutzer wird geändert: sudo -u startet cat mit UID = $comparison_uid."
     admin
     show_request cat "$comparison_uid" "$target"
@@ -56,7 +56,7 @@
 
 
 
-    #Seite 5
+    #Page 5
     step 'command == "head". Die UID bleibt gleich.'
     show_request head "$UID" "$target"
     run_cmd 'echo $UID'
@@ -67,7 +67,7 @@
 
 
 
-    #Seite 6
+    #Page 6
     step 'cat auf die Kontrolldatei, der Zugriff muss erlaubt bleiben.'
     show_request cat "$UID" "$safe"
     run_cmd 'echo $UID'
@@ -75,7 +75,7 @@
     run_cmd "cat $(printf '%q' "$safe")"
 
 
-    #Seite 7
+    #Page 7
     step "Der alternative Hardlink-Pfad bezeichnet dieselbe geschützte Datei. cat muss auch über diesen Pfad abgewiesen werden."
     alias_path="$PROJECT_ROOT/demo/files/alias.txt"
     show_request cat "$UID" "$alias_path"
@@ -90,7 +90,7 @@
     fi
     admin show-active
 
-    #Seite 8
+    #Page 8
     step 'Die Policy wird entfernt. Derselbe zuvor verweigerte Zugriff muss wieder möglich sein.'
     remove_policy scoped
     admin

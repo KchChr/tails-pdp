@@ -33,25 +33,25 @@ in {
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # NixOS erzeugt daraus den einzigen lsm=-Bootparameter.
+  # NixOS generates the single lsm= boot parameter from this setting.
   security.lsm = lib.mkForce [ "landlock" "yama" "bpf" ];
 
-  # OverlayFS für Stage-1 sicherstellen (gegen "No such device")
+  # Ensure OverlayFS is available during stage 1 to avoid "No such device".
   boot.initrd.kernelModules = [ "overlay" ];
   boot.kernelModules = [ "overlay" ];
   boot.initrd.supportedFilesystems = [ "overlay" ];
   boot.supportedFilesystems = [ "overlay" ];
 
-  # Virtio-Module (falls benötigt, meist schon in hardware-configuration.nix vorhanden)
+  # Virtio modules, if needed. Usually already set in hardware-configuration.nix.
   # boot.initrd.availableKernelModules = [ "virtio_pci" "virtio_blk" "virtio_scsi" "sd_mod" "sr_mod" ];
 
   boot.loader.grub.enable = false;
 
-  # Netzwerk/Hostname
+  # Network and hostname
   networking.hostName = "nixos";
   networking.networkmanager.enable = true;
 
-  # Locale, Tastatur, Zeitzone (deutsch)
+  # German locale and keyboard layout, and local time zone
   i18n.defaultLocale = "de_DE.UTF-8";
   console.keyMap = "de";
   time.timeZone = "Europe/Berlin";
@@ -65,7 +65,7 @@ in {
     PasswordAuthentication = true;
   };
 
-  # Benutzer
+  # Users
   users.users.root.initialPassword = "password";
   users.users.hntr = {
     isNormalUser = true;
@@ -80,7 +80,7 @@ in {
     initialPassword = "demo";
   };
   security.sudo.enable = true;
-  # Demo und privilegierte Tests ohne Passwortabfrage auf der dedizierten VM.
+  # Allow the demo and privileged tests to run without a password prompt on the dedicated VM.
   security.sudo.extraRules = [
     {
       users = [ "demo" ];
@@ -90,12 +90,12 @@ in {
     }
   ];
 
-  # Werkzeuge für den direkten Start von ./scripts/demo.sh ohne manuelle Nix-Shell.
-  # Fehlende Release-Binaries baut das Demo-Skript in seiner Nix-Entwicklungsumgebung.
+  # Tools for running ./scripts/demo.sh directly without entering a Nix shell manually.
+  # The demo script builds missing release binaries in its Nix development environment.
   environment.systemPackages = with pkgs; [
     bashInteractive coreutils gnugrep procps tmux
 
-    # Build- und Administrationswerkzeuge
+    # Build and administration tools
     rustc rustfmt clippy rust-analyzer rust-bindgen
     llvmPackages.clang llvmPackages.lld llvmPackages.llvm llvmPackages.libclang
     bc bison flex perl cpio gnumake gcc elfutils libelf ncurses
@@ -114,7 +114,7 @@ in {
     '')
   ];
 
-  # Systemweite Variablen für rust-src/libclang
+  # System-wide variables for rust-src and libclang
   environment.variables = {
     RUST_LIB_SRC = builtins.toString pkgs.rust.packages.stable.rustPlatform.rustLibSrc;
     LIBCLANG_PATH = (builtins.toString pkgs.llvmPackages.libclang) + "/lib";

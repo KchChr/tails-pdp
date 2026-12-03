@@ -1,9 +1,9 @@
-//! Auswertung aktiver Stream-Policies mit Requestfilter, Attributabfrage und Zeit.
+//! Evaluates active stream policies using request filters, attribute lookups, and time.
 //!
-//! Die Stufe verbindet fehlende/typfalsche Attribute mit Nichtübereinstimmung der
-//! Policy. Eine passende Deny-Regel hat in der anschließenden Kombination Vorrang.
-//! Policy-/Attributgenerationen werden separat gelesen; es besteht keine gemeinsame
-//! Mehrmap-Transaktion mit sämtlichen Userspace-Operationen.
+//! A missing attribute or type mismatch causes the policy to fail to match.
+//! A matching deny takes precedence when the results are combined.
+//! Policy and attribute generations are read separately. Map accesses and
+//! userspace operations do not share a single transaction.
 
 use aya_ebpf::{EbpfContext, macros::lsm, programs::LsmContext};
 use tails_pdp_common::{
@@ -22,10 +22,10 @@ use crate::{
     policies::decision::{DecisionMapExt, DecisionState},
 };
 
-/// Bewertet die ausgewählte Policygeneration für UID, Command und Fileidentität.
+/// Evaluates policies in the selected generation for the UID, command, and file identity.
 ///
-/// Gibt gesammelte Entitlements zurück; der Aufrufer sorgt für gültige Map-/Requestdaten
-/// und die Weitergabe zur abschließenden Deny-Overrides-Kombination.
+/// Returns the collected entitlements. The caller supplies valid map and request data
+/// and forwards the result to the final deny-overrides stage.
 pub(crate) fn evaluate_policies(
     current_subject: u32,
     current_command: &[u8; COMMAND_LEN],
@@ -97,10 +97,10 @@ pub(crate) fn evaluate_policies(
     state
 }
 
-/// Prüft nur die gezählte Teilmenge der festen Bedingungsslots gegen die ausgewählte Bank.
+/// Checks the configured number of condition slots against the selected bank.
 ///
-/// UID und Gerät/Inode bilden den namensraumabhängigen Schlüssel. Fehlende Werte
-/// oder Typ-/Operatorabweichungen lassen die Policy nicht passen.
+/// The namespace determines how UID, device, and inode form the key. A missing
+/// value or a type or operator mismatch causes the policy to fail to match.
 fn attribute_conditions_match(
     condition_count: u8,
     conditions: &[tails_pdp_common::AttributeCondition; MAX_ATTRIBUTE_CONDITIONS],

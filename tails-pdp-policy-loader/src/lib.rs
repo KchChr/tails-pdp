@@ -1,11 +1,11 @@
-//! Dateibasierte Policyvalidierung und generationenbasierte Kernelmap-Aktivierung.
+//! Validates policy files and activates kernel map banks by generation.
 //!
-//! [`PolicyDirectorySync`] lädt rekursiv `.policy`-Dateien unter dem Arbeitsverzeichnis,
-//! übersetzt den unterstützten File-Open-Ausschnitt und aktiviert eine vorbereitete Bank.
-//! Ungültige laufende Updates erhalten die letzte gültige Generation. Initialfehler
-//! und fehlgeschlagene Benachrichtigung des PEP werden als Fehler zurückgegeben.
-//! [`verify_pinned_map_layouts`] prüft vorhandene Pins vor dem eBPF-Laden.
-//! Die Map-Schnittstelle benötigt Linux und passende Zugriffsrechte.
+//! [`PolicyDirectorySync`] loads `.policy` files recursively from the policy
+//! directory under the working directory, translates supported file-open rules,
+//! and activates a prepared bank. Invalid later updates preserve the last valid
+//! generation. Initial failures and PEP notification failures are returned.
+//! [`verify_pinned_map_layouts`] checks existing pins before eBPF loading.
+//! The map interface requires Linux and suitable permissions.
 
 mod policy_loader;
 mod policy_source;

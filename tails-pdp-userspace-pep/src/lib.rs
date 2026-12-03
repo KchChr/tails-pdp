@@ -1,11 +1,11 @@
-//! Ereignisgesteuerte Nachbewertung bereits geöffneter Dateideskriptoren.
+//! Event-driven re-evaluation of open file descriptors.
 //!
-//! [`run_userspace_pep`] reagiert auf aktivierte Policy-/Attributgenerationen und
-//! relevante Zeitgrenzen, bewertet einen `/proc`-Scan und versucht verletzende FDs
-//! selektiv zu schließen. Der Entzug ist nur für x86_64-Linux implementiert.
-//! Root-/ptrace-Berechtigungen sind erforderlich. Konkurrenz mit FD-Wiederverwendung,
-//! Prozessänderungen und vorhandenen Speicherabbildungen ist nicht atomar abgedeckt;
-//! ein erfolgreicher Scan oder Race-Test beweist keine globale Race-Freiheit.
+//! [`run_userspace_pep`] responds to policy and attribute activations and relevant
+//! time boundaries. It scans `/proc`, evaluates open FDs, and attempts to close
+//! those that violate policy. Revocation is implemented only on x86_64 Linux.
+//! It requires root or suitable ptrace permissions. FD reuse, process changes,
+//! and existing memory mappings can race with the scan and revocation.
+//! A successful scan or race test cannot establish freedom from all races.
 
 mod fd_revoker;
 mod pep;

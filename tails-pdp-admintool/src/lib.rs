@@ -1,9 +1,9 @@
-//! Lesende Kommandozeile für die aktiven File-Open-Maps und strukturierte Attribute.
+//! Read-only command line for active file-open maps and structured attributes.
 //!
-//! [`run`] verarbeitet `show`, `show-active`, `show-policies` und `show-attributes`.
-//! Quelldateien liefern ergänzende Namen für Hashwerte; die Mapdaten bleiben die
-//! angezeigte aktive Wahrheit. Das Tool veröffentlicht und verändert keine Policies.
-//! Passende Linux-Map-Leserechte sind erforderlich. Pins allein beweisen keine aktive Runtime.
+//! [`run`] handles `show`, `show-active`, `show-policies`, and `show-attributes`.
+//! Source files supply display names for hashes. Maps remain the source of
+//! the displayed active state. The tool leaves policies untouched.
+//! Linux map read permissions are required. Pins alone cannot establish that the runtime is active.
 
 mod cli;
 mod format;
@@ -262,16 +262,16 @@ fn print_usage() {
     println!("  --attributes-dir <PFAD>   Quelle fuer Hash-Namen, Standard: attributes");
 }
 
-/// Verarbeitet Prozessargumente und zeigt die ausgewählten gepinnten Maps lesend an.
+/// Parses process arguments and displays selected pinned maps in read-only mode.
 ///
-/// Quellverzeichnisse liefern ein ergänzendes Hashwörterbuch; sie konfigurieren nicht
-/// die Runtime. `--help` zeigt die Hilfe ohne Mapzugriff.
+/// Source directories supply a dictionary for interpreting hashes and have no
+/// effect on the runtime. `--help` shows usage without accessing maps.
 ///
 /// # Errors
 ///
-/// Dateizugriffs-, Mapzugriffs- und Ausgabefehler werden zurückgegeben.
-/// Ungültige CLI-Argumente beenden den Prozess mit Exitstatus 2.
-/// Die Ausgabe ist eine Diagnose des gelesenen Zustands, kein Request-Auditjournal.
+/// Returns file access, map access, and output errors.
+/// Invalid CLI arguments exit the process with status 2.
+/// The output reports the state read from the maps. It contains no request audit trail.
 pub fn run() -> anyhow::Result<()> {
     let args: Vec<_> = env::args_os().collect();
     if args.len() == 1

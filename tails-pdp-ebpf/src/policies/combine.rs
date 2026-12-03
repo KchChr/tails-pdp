@@ -1,7 +1,7 @@
-//! Letzte Tail-Call-Stufe: Deny-Overrides in Linux-LSM-Rückgabewerte übersetzen.
+//! Final tail-call stage that converts deny-overrides decisions to Linux LSM return values.
 //!
-//! Mindestens ein Deny oder ein fehlender Entscheidungszustand lehnt ab. Ohne
-//! passendes Deny ist der Returnwert 0; andere Sicherheitsmechanismen bleiben wirksam.
+//! A matching deny or missing decision state results in denial. With a valid
+//! state and no matching deny, the hook returns 0. Other security controls still apply.
 
 use aya_ebpf::{macros::lsm, programs::LsmContext};
 use tails_pdp_common::LSM_DENY;

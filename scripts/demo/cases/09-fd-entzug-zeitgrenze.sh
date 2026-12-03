@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Kapitel 9: Zehn Sekunden Permit und zehn Sekunden Deny wechseln sich ab.
-# Derselbe Bash-Prozess hält FD 10 bis zum zeitgetriggerten Enforcement.
-# Danach versucht er jede Sekunde erneut zu öffnen, ohne selbst den FD zu schließen.
+# Chapter 9: Ten seconds of allowance alternate with ten seconds of denial.
+# The same Bash process holds FD 10 until time-triggered enforcement revokes it.
+# It then retries every second without closing the FD itself.
 
     chapter_start '9. Wiederkehrende Zeitfenster: Datei öffnen, offen halten und FD entziehen'
 
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         'Die Zeitbedingung environment.time % 20 >= 10 teilt jeden Zyklus in zehn Sekunden Permit und zehn Sekunden Deny.'
     chapter_section 'Aktion' \
@@ -29,8 +29,8 @@
         bash "$PROJECT_ROOT/scripts/demo/time-observer.sh" "$target" "$probe_dir" "$demo_root/runtime.log" >> "$demo_root/observer.log" 2>&1 &
     probe_pid=$!
 
-    # Je nach Startzeit dauert die Folge bis zu 40 Sekunden; zusätzliche Zeit
-    # bleibt für Einrichtung und Scans auf dem Zielsystem.
+    # The sequence can take up to 40 seconds depending on when it starts.
+    # Allow extra time for setup and scans on the target system.
     deadline=$((SECONDS + 40 + DEMO_TIMEOUT_SECONDS))
     while :; do
         alive || { fail 'Runtime während des Zeitfenster-Falls beendet.'; return 1; }
@@ -46,7 +46,7 @@ PY_CHECK
         (( SECONDS < deadline )) || { fail 'Zwei zeitgetriggerte FD-Entzüge sind ausgeblieben.'; return 1; }
         sleep 0.1
     done
-    # Die FD-Beobachtung kann der Logausgabe des PEP knapp zuvorkommen.
+    # The FD observer can detect the change just before the PEP logs it.
     deadline=$((SECONDS + DEMO_TIMEOUT_SECONDS))
     while [[ "$(grep -Fc "USERSPACE_PEP closed pid=$probe_pid fd=10 " "$demo_root/runtime.log")" -lt 2 ]]; do
         alive || { fail 'Runtime vor dem Logging der FD-Entzüge beendet.'; return 1; }
@@ -58,7 +58,7 @@ PY_CHECK
         "$probe_dir" "$demo_root/runtime.log" "$offset" "$probe_pid"
 
 
-    #Seite 2
+    #Page 2
     step 'Policy entfernen:.'
     stop_probe
     remove_policy timed

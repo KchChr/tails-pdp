@@ -5,7 +5,7 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 export PROJECT_ROOT
 
-# Zeigt Aufruf, Optionen und Voraussetzungen der Demo an.
+# Shows demo usage, options, and requirements.
 usage() {
     cat <<'EOF'
 Aufruf: ./scripts/demo.sh [--auto] [--build]
@@ -67,8 +67,8 @@ done
 [[ "$(uname -s)" == Linux ]] || { echo 'Die Live-Demo benötigt Linux.' >&2; exit 1; }
 [[ -t 0 && -t 1 ]] || { echo 'Bitte die Demo in einem interaktiven Terminal starten.' >&2; exit 1; }
 
-# Aktualisiert nur im ursprünglichen Aufruf, vor sudo und dem Nix-Neustart.
-# Ein fehlendes Netzwerk, Git oder SSH-Zugang verhindert die lokale Demo nicht.
+# Updates only on the initial invocation, before sudo and the Nix restart.
+# The local demo can run without network access, Git, or SSH access.
 if [[ "${TAILS_DEMO_UPDATE_ATTEMPTED:-0}" != 1 ]]; then
     export TAILS_DEMO_UPDATE_ATTEMPTED=1
     if ! git -C "$PROJECT_ROOT" pull --ff-only; then
@@ -151,7 +151,7 @@ worker_command+="; $close_command"
 printf -v runtime_command '%q ' tail -n +1 -F "$demo_root/runtime.log"
 printf -v observer_command '%q ' tail -n +1 -F "$demo_root/observer.log"
 
-# Schließt den privaten tmux-Server, wartet auf den Worker-Status und nennt die erhaltenen Diagnoseprotokolle.
+# Shuts down the private tmux server, waits for the worker status, and lists the saved diagnostic logs.
 launcher_cleanup() {
     local status=$?
     trap - EXIT INT TERM HUP

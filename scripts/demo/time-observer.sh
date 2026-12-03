@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Kapitel 9: Öffnet während Permit genau einen FD und hält ihn bis zum Entzug.
-# Während Deny folgt höchstens ein echter Öffnungsversuch pro Unix-Sekunde.
-# Aufruf: bash time-observer.sh DATEI AUSGABEVERZEICHNIS RUNTIME_LOG
+# Chapter 9: Opens one FD during the permit interval and holds it until revocation.
+# During denial, makes at most one actual open attempt per Unix second.
+# Usage: bash time-observer.sh FILE OUTPUT_DIRECTORY RUNTIME_LOG
 set -Eeuo pipefail
 export LC_ALL=C
 
@@ -10,18 +10,18 @@ observer_pid=$$
 opens=0 revocations=0 denied=0 attempts=0 held=0 next_attempt=0 previous_second=-1
 color="${DEMO_OUTPUT_COLOR:-}" reset="${DEMO_COLOR_RESET:-}"
 trap 'exit 0' TERM INT
-# Stderr ausdrücklich sichern: Eine temporäre Gruppen-Umleitung könnte Bash
-# intern FD 10 verwenden und den gerade geöffneten FD beim Zurücksetzen schließen.
+# Save stderr explicitly. A temporary group redirection could use FD 10
+# internally in Bash and close the newly opened FD when restoring stderr.
 exec 9>&2
 
-# Hilfsprogramme dürfen den im Beobachter gehaltenen FD nicht erben.
+# Prevent helper programs from inheriting the FD held by the observer.
 without_file() { "$@" 10<&-; }
-# Zeigt Öffnungen, Denys und Entzüge in beiden rechten tmux-Bereichen.
+# Shows opens, denials, and revocations in both right-hand tmux panes.
 message() {
     printf '%s[Zeitfenster %s | PID %s] %s%s\n' "$color" "$now" "$observer_pid" "$*" "$reset"
     printf '[Zeitfenster %s | PID %s] %s\n' "$now" "$observer_pid" "$*" >> "$runtime_log"
 }
-# Bewahrt Ereignisse für die Prüfung auf; der Zustandsstand wird atomar ersetzt.
+# Keeps events for verification and replaces the state snapshot atomically.
 record_event() {
     printf '{"event":"%s","unix_ns":%s,"pid":%s,"fd":10}\n' \
         "$1" "$unix_ns" "$observer_pid" >> "$directory/events.jsonl"

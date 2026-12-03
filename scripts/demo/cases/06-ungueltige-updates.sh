@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Kapitel 6: Syntax-/Validierungsfehler dürfen keine neue Generation
-# aktivieren. Nach der Ablehnung muss eine gültige Korrektur weiter möglich sein.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 6: Syntax and validation errors must leave the active generation in place.
+# After rejection, it must still be possible to publish a valid correction.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '6. Ungültige Updates und anschließende Korrektur'
 
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         'Es gilt system.defcon == 2. Eine passende Deny-Policy wird geladen. '
     chapter_section 'Aktion' \
@@ -22,7 +22,7 @@
     offset="$(wc -l < "$demo_root/runtime.log")"
 
 
-    #Seite 2
+    #Page 2
     step 'Laden einer syntaktisch fehlerhaften Policy.'
     printf 'policy "broken"\ndeny\n action == "file_open"\n' | publish "$policy_dir/broken.policy"
     wait_log 'POLICY sync failed' "$offset"
@@ -32,16 +32,16 @@
     observe "Ungültige Policy verworfen: Policygeneration ${before%% *} und Attributgeneration ${before##* } unverändert."
 
 
-    #Seite 3
+    #Page 3
     step 'Die fehlerhafte Datei wird entfernt und eine gültige Permit-Policy namens corrected veröffentlicht. Die bereits aktivierte Deny-Policy hat weiterhin Vorrang.'
-    # Die abgelehnte Datei war nie aktiv; ihr Entfernen erzeugt keine Generation.
+    # Removing the rejected file creates no new generation because it was never active.
     run_cmd "rm -- $(printf '%q' "$policy_dir/broken.policy")"
     policy corrected permit
     explain 'Nach der gültigen Policy-Korrektur ist corrected zusätzlich aktiviert. Die Deny-Policy robust gilt weiterhin.'
     admin show-active
 
 
-    #Seite 4
+    #Page 4
     step 'Die korrigierte Policy corrected wird entfernt.'
     remove_policy corrected
     explain ' Ausgangszustand vor dem ungültigen Attribut: corrected wurde wieder entfernt. Die Deny-Policy robust und der Kontextwert system.defcon == 2 bleiben aktiv.'
@@ -50,7 +50,7 @@
     offset="$(wc -l < "$demo_root/runtime.log")"
 
 
-    #Seite 5
+    #Page 5
     step 'Die Zuweisung defcon = 9 in system.attributes ist nicht erlaubt. Das Admin-Tool muss trotz geänderter Quelldatei weiterhin system.defcon == 2 anzeigen.'
     run_cmd "echo \"defcon = 9\" > $(printf '%q' "$attribute_dir/system.attributes.tmp")"
     run_cmd "mv -f -- $(printf '%q' "$attribute_dir/system.attributes.tmp") $(printf '%q' "$attribute_dir/system.attributes")"
@@ -61,7 +61,7 @@
     observe "Ungültiges Attribut verworfen: Policygeneration ${before%% *} und Attributgeneration ${before##* } unverändert."
 
 
-    #Seite 6
+    #Page 6
     step 'Mit dem gültigen Wert 5 wird ein neuer Attributstand aktiviert. Das Admin-Tool zeigt anschließend system.defcon == 5 und die neue Attributgeneration.'
     attribute_before="$(generations)"
     attribute_offset="$(wc -l < "$demo_root/runtime.log")"
@@ -73,7 +73,7 @@
     admin show-active
 
 
-    #Seite 7
+    #Page 7
     step 'Die Demo-Policy wird entfernt.'
     remove_policy robust
     admin show-active

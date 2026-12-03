@@ -1,8 +1,8 @@
-//! Kernelmaps und fest abgestimmte Tail-Call-/Entscheidungsindizes.
+//! Kernel maps and coordinated tail-call and decision indices.
 //!
-//! Policy-/Attributdaten, Generationen und Zeit sind gepinnt; Jump-Table, Debugschalter
-//! und CPU-lokaler Entscheidungszustand gehören zum geladenen Objekt. Gemeinsame
-//! Wertlayouts und Kapazitäten müssen mit Loadern und Administration übereinstimmen.
+//! Policy and attribute data, generations, and time are pinned. The jump table,
+//! debug switch, and per-CPU decision state belong to the loaded object.
+//! Map value layouts and capacities must match those used by the loaders and admin tool.
 
 use aya_ebpf::{
     macros::map,

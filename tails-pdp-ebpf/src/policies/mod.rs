@@ -1,7 +1,7 @@
-//! Statische und Stream-Auswertung mit anschließendem Deny-Overrides.
+//! Static and stream policy evaluation followed by deny-overrides.
 //!
-//! Die Stufen tauschen CPU-lokale Entitlementflags und die Policygeneration aus.
-//! Beschränkte Schleifen halten die Mapauswertung für den Kernel-Verifier begrenzt.
+//! The stages pass per-CPU entitlement flags and the policy generation.
+//! Bounded loops keep map evaluation within the kernel verifier's limits.
 
 pub mod combine;
 pub mod decision;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Einführung: Zweck, Bedienung, Bildschirmaufteilung und absolute Arbeitsverzeichnisse.
-# Wird im gemeinsamen Demo-Worker ausgeführt; startet noch keine Runtime.
+# Introduction: Purpose, controls, screen layout, and absolute working paths.
+# Runs in the shared demo worker before the runtime is started.
 
     printf '\n%sPrototyp – geführte Live-Demo%s\n\n' "$color_heading" "$color_reset"
     printf 'Die Demo zeigt, wie Policies, Attribute und Zeitbedingungen den\n'

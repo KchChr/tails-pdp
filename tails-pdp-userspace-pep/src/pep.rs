@@ -1,4 +1,4 @@
-//! Aktive Generationen und relevante Zeitgrenzen steuern selektive FD-Nachbewertung.
+//! Active generations and relevant time boundaries drive selective FD re-evaluation.
 
 use std::{
     collections::HashSet,
@@ -108,17 +108,17 @@ struct ScanContext {
     policy_bank_offset: u32,
 }
 
-/// Bewertet offene FDs bei Aktivierungstriggern und relevanten Zeitgrenzen erneut.
+/// Re-evaluates open FDs on activation events and at relevant time boundaries.
 ///
-/// Besitzt den Receiver `enforcement_triggers`, bündelt ausstehende Ereignisse
-/// und liest aktive Maps für einen gemeinsamen Scan-Kontext. Es gibt keinen
-/// periodischen Vollscan ohne Anlass. FD-Entzugsfehler werden im Scan protokolliert.
+/// Owns the `enforcement_triggers` receiver, coalesces pending events,
+/// and reads the active maps to build a shared scan context. Full scans run
+/// only in response to triggers. FD revocation failures are logged during the scan.
 ///
 /// # Errors
 ///
-/// Initiale Mapzugriffsfehler, Zeitgrenzenberechnungsfehler und ein geschlossener
-/// Triggerkanal beenden die Aufgabe. Remote-FD-Entzug benötigt x86_64-Linux
-/// und ptrace-Rechte; einzelne erfolgreiche Scans garantieren keine Race-Freiheit.
+/// Initial map access errors, time boundary calculation errors, and a closed
+/// trigger channel end the task. Remote FD revocation needs x86_64 Linux and
+/// ptrace permissions. A successful scan cannot establish freedom from races.
 pub async fn run_userspace_pep(
     mut enforcement_triggers: mpsc::Receiver<EnforcementTrigger>,
 ) -> anyhow::Result<()> {
@@ -175,11 +175,11 @@ async fn wait_for_trigger(
     }
 }
 
-/// Ermittelt Policyverletzungen und versucht jeden verletzenden PID-/FD-Schlüssel einmal zu schließen.
+/// Finds policy violations and attempts to close each violating PID/FD pair once.
 ///
-/// Ein gemeinsamer Scan-Kontext verhindert wechselnde Eingaben pro einzelner
-/// Auswertung. Prozesse und FD-Identitäten können sich außerhalb dieses Kontextes
-/// weiter verändern. Fehler werden protokolliert und sind kein globales Scanrollback.
+/// A shared scan context keeps evaluation inputs consistent. Processes and FD
+/// identities can still change while the scan runs. Failures are logged
+/// without rolling back earlier actions in the scan.
 fn run_scan<C: FdCloser>(
     policies: &mut PolicyMaps,
     fd_closer: &mut C,
@@ -277,10 +277,10 @@ fn open_policy_maps() -> anyhow::Result<PolicyMaps> {
     })
 }
 
-/// Liest Policy-/Attributgeneration und gemeinsame Zeitbasis für genau einen Scan.
+/// Reads the policy and attribute generations and a shared time base for one scan.
 ///
-/// Alle FDs dieses Scans verwenden diesen Kontext; ein paralleler Generationswechsel
-/// und die Wiederverwendung einer Bank sind dadurch nicht global atomar ausgeschlossen.
+/// All FDs in the scan use this context. Concurrent generation changes and
+/// bank reuse can still race with the scan.
 fn read_scan_context(policies: &mut PolicyMaps) -> anyhow::Result<ScanContext> {
     let generation = policies
         .policy_generation
@@ -329,10 +329,10 @@ fn collect_policy_violations(
 
 /// Returns the earliest future Unix second where one active time condition can change truth value.
 /// Attribute-only policies do not require a timer and are re-evaluated on attribute activation.
-/// Bestimmt aus aktiven Stream-Policies die nächste relevante Zeitgrenze.
+/// Computes the next relevant time boundary from the active stream policies.
 ///
-/// UID-/Ressourcenfilter ändern die zeitliche Grenze nicht; der spätere Scan prüft
-/// die tatsächlichen Requests. Ohne relevante Zeitregel wird nur auf Trigger gewartet.
+/// UID and resource filters do not affect the time boundary. The scan applies
+/// them to actual requests. With no relevant time rule, only external triggers are awaited.
 fn next_time_boundary(policies: &mut PolicyMaps) -> anyhow::Result<Option<u64>> {
     let generation = policies
         .policy_generation
@@ -563,10 +563,10 @@ fn file_violation(process_fd: &ProcessFd, policy_kind: PolicyKind, policy_index:
     }
 }
 
-/// Versucht selektiven FD-Entzug und merkt erfolgreiche PID-/FD-Paare im aktuellen Scan.
+/// Attempts selective FD revocation and records successful PID/FD pairs for the current scan.
 ///
-/// Fehlgeschlagene Entzüge werden protokolliert. Diese Operation prüft nicht atomar,
-/// ob ein konkurrierender Prozess dieselbe FD-Nummer bereits wiederverwendet hat.
+/// Revocation failures are logged. FD reuse can occur between identifying the
+/// descriptor and attempting to close it.
 fn enforce_violation<C: FdCloser>(
     violation: &Violation,
     revoked_in_scan: &mut HashSet<FdKey>,

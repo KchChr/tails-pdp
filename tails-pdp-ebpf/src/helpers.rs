@@ -1,7 +1,7 @@
-//! Verifiergeeignete Requestgewinnung aus LSM-Kontext und Kernel-Dateitypen.
+//! Verifier-compatible request extraction from the LSM context and kernel file types.
 //!
-//! Pfadnamen werden nicht im Hook verglichen; die Fileidentität besteht aus Gerät
-//! und Inode. Fehler beim Kernelzugriff ergeben keinen gültigen Request.
+//! The hook identifies files by device and inode. A failed kernel read yields
+//! no valid request.
 
 use core::ptr::addr_of;
 
@@ -19,10 +19,10 @@ pub(crate) struct FileOpenResource {
 ///
 /// A failed kernel read is kept distinct from the valid wildcard identity `(0, 0)` so callers can
 /// fail closed instead of accidentally matching a wildcard policy.
-/// Liest File, Inode und Superblock aus `ctx` und liefert die Kernel-Dateiidentität.
+/// Reads the file, inode, and superblock from `ctx` to obtain the kernel file identity.
 ///
-/// `None` bedeutet fehlgeschlagenen Kernelzugriff; Aufrufer dürfen daraus keine
-/// Permit-Entscheidung ableiten.
+/// `None` indicates a failed kernel read. Callers must never permit a request
+/// based on this result.
 pub(crate) fn read_file_open_resource(ctx: &LsmContext) -> Option<FileOpenResource> {
     let file_ptr: *const vmlinux::file = ctx.arg(0);
     if file_ptr.is_null() {

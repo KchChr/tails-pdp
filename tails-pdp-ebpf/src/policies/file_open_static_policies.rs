@@ -1,7 +1,7 @@
-//! Auswertung der aktiven statischen Policybank anhand UID, Command und Gerät/Inode.
+//! Evaluates the active static policy bank using UID, command, device, and inode.
 //!
-//! Die gelesene Policygeneration wird im Entscheidungszustand für die Folgestufe
-//! mitgeführt. Fehlgeschlagene Request-/Mapzugriffe oder Tail-Calls lehnen ab.
+//! The decision state carries the policy generation to the next stage.
+//! Request read failures, map access failures, and failed tail calls result in denial.
 
 use aya_ebpf::{EbpfContext, macros::lsm, programs::LsmContext};
 use tails_pdp_common::{
@@ -15,10 +15,10 @@ use crate::{
     policies::decision::{DecisionMapExt, DecisionState, active_policy_generation},
 };
 
-/// Bewertet die ausgewählte Policygeneration für UID, Command und Fileidentität.
+/// Evaluates policies in the selected generation for the UID, command, and file identity.
 ///
-/// Gibt gesammelte Entitlements zurück; der Aufrufer sorgt für gültige Map-/Requestdaten
-/// und die Weitergabe zur abschließenden Deny-Overrides-Kombination.
+/// Returns the collected entitlements. The caller supplies valid map and request data
+/// and forwards the result to the final deny-overrides stage.
 pub(crate) fn evaluate_policies(
     current_subject: u32,
     current_command: &[u8; COMMAND_LEN],

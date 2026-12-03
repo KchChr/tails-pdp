@@ -4,7 +4,7 @@
 
 # Initialise before the worker redirects stdout through tee. Colour is a display
 # concern only; raw admin polling and helper return values remain undecorated.
-# Initialisiert die Anzeigefarben; ohne geeignetes Terminal oder mit NO_COLOR bleiben sie leer.
+# Initializes display colors and leaves them empty without a suitable terminal or when NO_COLOR is set.
 init_demo_colors() {
     color_reset='' color_heading='' color_section='' color_command=''
     color_output='' color_config='' color_success='' color_error='' color_prompt=''
@@ -22,9 +22,9 @@ init_demo_colors() {
 }
 init_demo_colors
 
-# Gibt eine Fehlermeldung auf stderr aus und liefert Exitstatus 1 zurück.
+# Writes an error message to stderr and returns exit status 1.
 fail() { printf '\n%sFEHLER: %s%s\n' "$color_error" "$*" "$color_reset" >&2; return 1; }
-# Prüft, ob die Runtime und ein gegebenenfalls gestarteter Kernel-Trace-Leser noch laufen.
+# Checks that the runtime and any kernel trace reader are still running.
 alive() {
     local state
     if [[ -n "${kernel_trace_pid:-}" ]]; then
@@ -34,15 +34,15 @@ alive() {
     state="$(ps -o stat= -p "$runtime_pid")" || return 1
     [[ -n "$state" && "$state" != *Z* ]]
 }
-# Zeigt ein Prüfergebnis an und schreibt es zusätzlich in das Beobachterprotokoll.
+# Displays a check result and also writes it to the observer log.
 observe() { printf '%s[Demo-Prüfung] %s%s\n' "$color_success" "$*" "$color_reset" | tee -a "$demo_root/observer.log"; }
-# Wartet auf Enter; im automatischen Modus wird die Pause übersprungen.
+# Waits for Enter. Automatic mode skips the pause.
 pause_demo() {
     if [[ "$DEMO_AUTO" == 0 ]]; then
         read -r -p "$color_prompt${1:-Enter: ausführen | Strg+C: abbrechen }$color_reset" _
     fi
 }
-# Wartet vor dem Kapitelwechsel, leert den linken Bereich und zeigt den neuen Titel.
+# Waits before changing chapters, clears the left pane, and shows the new title.
 chapter_start() {
     # Leave the previous step's results visible until the presenter advances.
     # The first chapter has no preceding results; the last uses the close prompt.
@@ -56,14 +56,14 @@ chapter_start() {
     printf '\033[2J\033[H'
     printf '\n%s%s%s\n' "$color_heading" "$1" "$color_reset"
 }
-# Zeigt die vom Kapitel übergebene Abschnittsüberschrift und ihren Text formatiert an.
+# Formats the section heading and text supplied by the chapter.
 chapter_section() {
     printf '\n%s%s:%s\n  %s\n' "$color_section" "$1" "$color_reset" "$2"
 }
 
-# Gibt einen erläuternden Text mit einem vorangestellten Pfeil aus.
+# Prints an explanatory line prefixed with an arrow.
 explain() { printf '\n→ %s\n' "$*"; }
-# Lässt das vorige Ergebnis lesen und bestätigt danach die Ausführung des nächsten Teilschritts.
+# Leaves the previous result visible until the presenter confirms the next step.
 step() {
     [[ $# -eq 1 ]] || {
         fail 'step erwartet genau einen Erklärungstext. Bitte nachfolgende Befehle in eine eigene Zeile schreiben.'
@@ -75,7 +75,7 @@ step() {
     explain "$*"
     pause_demo
 }
-# Zeigt einen Befehl mit für Bash maskierten Argumenten an, ohne ihn auszuführen.
+# Displays a shell command with Bash-quoted arguments without executing it.
 show_command() {
     local argument
     printf '\n%s$' "$color_command"
@@ -84,7 +84,7 @@ show_command() {
     done
     printf '%s\n' "$color_reset"
 }
-# Zeigt genau einen Bash-Befehlsstring an, führt ihn aus und gibt seinen Exitstatus zurück.
+# Displays and runs one Bash command string and returns its exit status.
 run_cmd() {
     [[ $# -eq 1 ]] || {
         fail 'run_cmd erwartet genau einen Befehlsstring.'
@@ -98,7 +98,7 @@ run_cmd() {
     printf '%s' "$color_reset"
     return "$status"
 }
-# Führt einen Befehl aus, färbt seine Standardausgabe ein und erhält dessen Exitstatus.
+# Runs a command, colors its standard output, and preserves its exit status.
 show_output() {
     local status=0
     printf '%s' "$color_output"
@@ -106,7 +106,7 @@ show_output() {
     printf '%s' "$color_reset"
     return "$status"
 }
-# Ruft das Admin-Tool mit show-active auf; --quiet unterdrückt die Einleitung, --no-label nur die Kennzeichnung.
+# Runs the admin tool with show-active. --quiet suppresses the introduction, while --no-label suppresses only the label.
 admin() {
     local quiet=0 label=1
     if [[ "${1:-}" == --quiet ]]; then quiet=1; shift; fi
@@ -124,14 +124,14 @@ admin() {
         "${command[@]}"
     fi
 }
-# Liest Policy- und Attributgeneration aus show-active und gibt beide Nummern aus.
+# Reads and prints the policy and attribute generation numbers from show-active.
 generations() {
     local output
     output="$(admin --quiet)" || return 1
     [[ "$output" =~ generation\ policy=([0-9]+).*attribute=([0-9]+) ]] || return 1
     printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
 }
-# Wartet mit Zeitlimit auf eine feste Zeichenfolge im Runtime-Log, optional erst nach einer Zeilenposition.
+# Waits with a timeout for a literal string in the runtime log, optionally after a given line.
 wait_log() {
     local pattern="$1" offset="${2:-0}" deadline=$((SECONDS + DEMO_TIMEOUT_SECONDS))
     while (( SECONDS < deadline )); do
@@ -143,7 +143,7 @@ wait_log() {
     done
     fail "Timeout bei Logmeldung: $pattern"
 }
-# Wartet auf eine neue Generation und deren abgeschlossene Re-evaluation; zeigt dann die Aktivierung an.
+# Waits for a new generation and completion of its re-evaluation, then displays the activation.
 wait_generation() {
     local kind="$1" before="$2" offset="$3" current deadline=$((SECONDS + DEMO_TIMEOUT_SECONDS))
     local policy attribute
@@ -162,7 +162,7 @@ wait_generation() {
     done
     fail "Timeout beim Aktivieren von $kind."
 }
-# Veröffentlicht den Text von stdin atomar in der Zieldatei und zeigt ihren Pfad und vollständigen Inhalt.
+# Atomically publishes text from stdin to the target file and displays its path and complete contents.
 publish() {
     local destination="$1"
     local publication=(bash ./scripts/publish-config.sh "./${demo_root#"$PROJECT_ROOT/"}/prepared" "./${destination#"$PROJECT_ROOT/"}")
@@ -183,7 +183,7 @@ publish() {
     cat -- "$destination"
     printf '%s' "$color_reset"
 }
-# Zeigt die aktuellen Policydateien vollständig an, etwa nach einer Attributänderung.
+# Displays the complete current policy files, for example after an attribute change.
 show_policy_context() {
     local file
     for file in "$policy_dir"/*.policy; do
@@ -194,7 +194,7 @@ show_policy_context() {
         printf '%s\n' "$color_reset"
     done
 }
-# Erzeugt eine Policy für die geschützte Datei und wartet nach der Veröffentlichung auf ihre Aktivierung.
+# Creates a policy for the protected file and waits for activation after publishing it.
 policy() {
     local name="$1" effect="$2" conditions="${3:-}" command="${4:-}" before offset
     before="$(generations)"
@@ -206,7 +206,7 @@ policy() {
     } | publish "$policy_dir/$name.policy"
     wait_generation policy "${before%% *}" "$offset"
 }
-# Veröffentlicht eine Attributdatei, wartet auf ihre Aktivierung und zeigt die unveränderten Policies.
+# Publishes an attribute file, waits for activation, and displays the policies, which stay unchanged.
 attribute() {
     local relative="$1" text="$2" before offset
     before="$(generations)"
@@ -215,7 +215,7 @@ attribute() {
     wait_generation attribute "${before##* }" "$offset"
     show_policy_context
 }
-# Entfernt die benannte Policydatei und wartet auf die Aktivierung des neuen Policy-Stands.
+# Removes the named policy file and waits for the new policy set to become active.
 remove_policy() {
     local name="$1" before offset
     before="$(generations)"
@@ -225,7 +225,7 @@ remove_policy() {
     rm -- "$policy_dir/$name.policy"
     wait_generation policy "${before%% *}" "$offset"
 }
-# Zeigt den Authorization Context mit den für Benutzer und Datei zugeordneten aktiven Attributen.
+# Displays the authorization context with the active attributes assigned to the user and file.
 show_request() {
     local command="$1" uid="$2" file="$3" heading="${4:-Authorization Context vor der Dateiöffnung}"
     admin --quiet > "$demo_root/request.active"
@@ -233,7 +233,7 @@ show_request() {
     show_output python3 "$PROJECT_ROOT/scripts/demo/request.py" \
         "$demo_root/request.active" "$command" "$uid" "$file"
 }
-# Zeigt die aus dem beobachteten Enforcement abgeleitete und die erwartete Authorization Decision; eine Abweichung liefert Exitstatus 1.
+# Shows the observed and expected authorization decisions. A mismatch returns exit status 1.
 show_decision() {
     local expected="$1" actual="$2" file="$3"
     local heading="${4:-Authorization Decision}" expected_label actual_label
@@ -250,7 +250,7 @@ show_decision() {
         return 1
     fi
 }
-# Startet echte Programme; UID "-" verwendet den Worker, eine andere UID einen echten Benutzer über sudo.
+# Runs real programs. UID "-" uses the worker identity. Other UIDs select a real user through sudo.
 command_access_is() {
     local expected="$1" command="$2" uid="$3" file="${4:-$target}" status=0 actual
     local output="$demo_root/command.stdout" error="$demo_root/command.stderr"
@@ -296,7 +296,7 @@ command_access_is() {
         return 1
     }
 }
-# Prüft den FD-Beobachter: drei geschützte FDs im erwarteten Zustand und beide Kontroll-FDs weiterhin offen.
+# Checks that the three protected FDs are in the expected state and both control FDs remain open.
 probe_state_is() {
     kill -0 "$probe_pid" 2>/dev/null || return 1
     python3 - "$probe_dir/state.json" "$1" <<'PY'
@@ -310,7 +310,7 @@ expected = sys.argv[2] == 'open'
 raise SystemExit(0 if state['protected'] == [expected] * 3 and state['controls'] == [True] * 2 else 1)
 PY
 }
-# Startet den Bash-Prozess mit fünf FDs; --native lässt zusätzliche Authorization-Anzeigen weg.
+# Starts the Bash process with five FDs. --native skips additional authorization displays.
 start_probe() {
     probe_dir="$(mktemp -d "$demo_root/fd.XXXXXX")"
     if [[ "${1:-}" != --native ]]; then
@@ -330,7 +330,7 @@ start_probe() {
         sleep 0.1
     done
 }
-# Beendet den FD-Beobachter und wartet auf das Prozessende.
+# Stops the FD observer and waits for it to exit.
 stop_probe() {
     if [[ -n "$probe_pid" ]]; then
         kill -TERM "$probe_pid" 2>/dev/null || true
@@ -338,7 +338,7 @@ stop_probe() {
         probe_pid=''
     fi
 }
-# Prüft den selektiven Entzug; --native überlässt die sichtbaren Nachweise dem Kapitel.
+# Checks selective revocation. With --native, the chapter presents the evidence.
 expect_revoked() {
     local deadline=$((SECONDS + DEMO_TIMEOUT_SECONDS))
     while ! probe_state_is closed; do
@@ -354,7 +354,7 @@ expect_revoked() {
     show_decision allow allow "$safe" 'Authorization Decision für die bestehenden Kontroll-FDs'
     observe 'OK: Drei geschützte FDs entzogen, beide Kontroll-FDs offen, Hilfsprozess läuft weiter.'
 }
-# Prüft vor dem Auslöser über Gerät und Inode, ob die offenen FDs auf die erwarteten Dateien zeigen.
+# Checks device and inode before the trigger to verify that the open FDs refer to the expected files.
 assert_probe_identity() {
     python3 - "$probe_dir/ready.json" "$target" "$safe" <<'PY'
 import json, os, sys
@@ -368,7 +368,7 @@ for key, path in [('protected', sys.argv[2]), ('controls', sys.argv[3])]:
 PY
 }
 
-# Hängt ein eigenes BPF-Dateisystem ein; verweigert dies außerhalb des privaten Mount-Namespace.
+# Mounts a dedicated BPF filesystem only inside the private mount namespace.
 setup_demo_bpffs() {
     local current_namespace mount_point="${1:-/sys/fs/bpf}"
     current_namespace="$(readlink /proc/self/ns/mnt)" || return 1
@@ -383,7 +383,7 @@ setup_demo_bpffs() {
     [[ "$(stat -f -c %T "$mount_point")" == bpf_fs ]] || { fail 'Demo-Mount ist kein bpffs.'; return 1; }
 }
 
-# Sichert Trace-Einstellungen, startet die Anzeige der Kernel-Deny-Meldungen und wartet auf den Leser.
+# Saves tracing settings, starts displaying kernel denial messages, and waits for the reader.
 start_kernel_trace() {
     local setting original deadline
     mkdir "$demo_root/tracefs"
@@ -412,7 +412,7 @@ start_kernel_trace() {
     done
 }
 
-# Beendet den Kernel-Trace-Leser und stellt die zuvor gesicherten Trace-Einstellungen wieder her.
+# Stops the kernel trace reader and restores the saved tracing settings.
 stop_kernel_trace() {
     local deadline index state status=0
     if [[ -n "$kernel_trace_pid" ]]; then
@@ -433,7 +433,7 @@ stop_kernel_trace() {
     return "$status"
 }
 
-# Beendet die Runtime zunächst mit TERM und erzwingt bei überschrittener Wartezeit das Prozessende.
+# Sends TERM to the runtime and forces it to exit if the wait times out.
 stop_runtime() {
     [[ -n "$runtime_pid" ]] || return 0
     kill -TERM "$runtime_pid" 2>/dev/null || true
@@ -444,7 +444,7 @@ stop_runtime() {
     runtime_pid=''
 }
 
-# Ermittelt den absoluten Arbeitsverzeichnispfad; files bezeichnet dabei demo/files.
+# Resolves the absolute workspace path, with files referring to demo/files.
 workspace_path() {
     case "$1" in
         files) printf '%s/demo/files\n' "$PROJECT_ROOT" ;;
@@ -452,7 +452,7 @@ workspace_path() {
     esac
 }
 
-# Validiert die Markierung eines abgebrochenen Laufs, archiviert dessen Dateien und stellt die Sicherung wieder her.
+# Validates the marker for an interrupted run, archives its files, and restores the backup.
 recover_demo_workspace() {
     local backup recovery name path
     # Called only after taking the demo/evaluation lock and rejecting a running
@@ -503,7 +503,7 @@ PY
     explain 'Die vorhandenen Originalsicherungen wurden wiederhergestellt. Die Demo kann neu vorbereitet werden.'
 }
 
-# Sichert vorhandene Policies, Attribute und Dateien und legt einen markierten Demo-Arbeitsbereich an.
+# Backs up existing policies, attributes, and files, then creates a marked demo workspace.
 prepare_demo_workspace() {
     local name path
     workspace_marker="$PROJECT_ROOT/demo/.workspace-active"
@@ -537,7 +537,7 @@ prepare_demo_workspace() {
     done
 }
 
-# Archiviert die Demo-Dateien und stellt die ursprünglichen Verzeichnisse aus ihrer Sicherung wieder her.
+# Archives demo files and restores the original directories from their backup.
 restore_demo_workspace() {
     local name path status=0
     [[ "$owns_workspace" == 1 ]] || return 0
@@ -561,7 +561,7 @@ restore_demo_workspace() {
     return "$status"
 }
 
-# Räumt bei Ende oder Abbruch Prozesse, Trace-Einstellungen, eigene Pins und Arbeitsbereich auf; erhält die Logs.
+# Cleans up processes, tracing settings, demo pins, and the workspace on exit or interruption. Preserves logs.
 worker_cleanup() {
     local status=$? name
     trap - EXIT INT TERM HUP
@@ -590,7 +590,7 @@ worker_cleanup() {
     exit "$status"
 }
 
-# Prüft die Linux-Voraussetzungen, bereitet den Arbeitsbereich vor und führt den Kapitelplan mit Aufräum-Trap aus.
+# Checks Linux requirements, prepares the workspace, and runs the chapter plan with a cleanup trap.
 demo_worker() {
     demo_root="$1"
     policy_dir="$PROJECT_ROOT/policies"
@@ -633,6 +633,6 @@ demo_worker() {
     printf 'defcon = 5\n' > "$attribute_dir/system.attributes"
     cd "$PROJECT_ROOT"
 
-    # Alle sichtbaren Kapiteltexte und Aktionen liegen in cases/.
+    # All visible chapter text and actions are in cases/.
     source "$PROJECT_ROOT/scripts/demo/chapters.sh"
 }

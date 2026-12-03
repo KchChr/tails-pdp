@@ -1,7 +1,7 @@
-//! Runtime-Einstieg: Maplayout prüfen, BPF/BTF laden, Tail-Calls belegen, initiale
-//! Konfiguration aktivieren und erst danach den LSM-Einstieg anheften. Die vier
-//! asynchronen Dienste teilen den Prozesslebenszyklus; Rückkehr/Fehler oder Strg+C
-//! beendet die Runtime. Das Arbeitsverzeichnis bestimmt Policy-/Attributpfade.
+//! Runtime entry point that checks map layouts, loads BPF and BTF, populates
+//! the tail-call table, and activates initial configuration before attaching the
+//! LSM entry hook. The runtime shuts down when any of its four asynchronous
+//! tasks exits or fails or on Ctrl+C. The working directory determines source paths.
 
 use std::{env, fs};
 

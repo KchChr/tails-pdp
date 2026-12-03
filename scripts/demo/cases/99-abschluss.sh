@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Abschluss: Den erfolgreichen Durchlauf aller Kapitel bestätigen.
-# Das technische Aufräumen übernimmt danach worker_cleanup im Runner.
+# Conclusion: Confirms that all chapters completed successfully.
+# The runner's worker_cleanup handles cleanup afterward.
 
     observe 'Alle Demo-Kapitel erfolgreich geprüft.'

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Hält echte Bash-Dateideskriptoren offen und zeigt ihren Zustand über /proc.
-# Aufruf: bash fd-observer.sh GESCHÜTZTE_DATEI KONTROLLDATEI AUSGABEVERZEICHNIS
+# Keeps real Bash file descriptors open and reports their state through /proc.
+# Usage: bash fd-observer.sh PROTECTED_FILE CONTROL_FILE OUTPUT_DIRECTORY
 set -Eeuo pipefail
 
 target="$1" safe="$2" directory="$3"
@@ -8,11 +8,11 @@ observer_pid=$$
 color="${DEMO_OUTPUT_COLOR:-}" reset="${DEMO_COLOR_RESET:-}"
 trap 'exit 0' TERM INT
 
-# Unterprozesse dürfen die geschützten FDs nicht erben: Gezeigt wird der
-# Entzug im Beobachter selbst, nicht in dessen kurzlebigen Hilfsprogrammen.
-# Führt ein Linux-Werkzeug ohne geerbte geschützte oder Kontroll-FDs aus.
+# Prevent child processes from inheriting protected FDs so the demo shows
+# revocation in the observer itself rather than in short-lived helpers.
+# Runs a Linux tool without inherited protected or control FDs.
 without_files() { "$@" 10<&- 11<&- 12<&- 13<&- 14<&-; }
-# Kennzeichnet eine Zustandsmeldung für das rechte untere tmux-Fenster.
+# Marks a status message for the lower-right tmux pane.
 message() { printf '%s[FD-Beobachter: Bash /proc] %s%s\n' "$color" "$*" "$reset"; }
 
 printf '%s$ echo $UID%s\n' "$color" "$reset"

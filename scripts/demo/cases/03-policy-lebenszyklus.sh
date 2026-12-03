@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Kapitel 3: Permit hebt ein gleichzeitig passendes Deny nicht auf.
-# Jede Veröffentlichung/Entfernung aktiviert einen neuen vollständigen Stand.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 3: A matching deny takes precedence over a matching permit.
+# Each publication or removal activates a new complete policy set.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '3. Permit, Deny-Vorrang und Policy-Lebenszyklus'
     printf ''
@@ -9,7 +9,7 @@
         'Es sind keine Policies aktiv.'
     admin --no-label show-active
 
-    #Seite 1
+    #Page 1
     chapter_section 'Aktion' \
         'Zuerst wird eine Permit-Policy geladen, dann eine passende Deny-Policy ergänzt und anschließend nur die Deny-Policy entfernt.'
     chapter_section 'Erwartetes Verhalten' \
@@ -27,7 +27,7 @@
 
 
 
-    #Seite 2
+    #Page 2
     step 'Eine passende Deny-Policy wird ergänzt. Bei gleichzeitig passenden Permit- und Deny-Policies hat Deny Vorrang.'
     policy deny deny
     admin
@@ -45,7 +45,7 @@
 
 
 
-    #Seite 3
+    #Page 3
     step 'Nur die Deny-Policy wird entfernt; die Permit-Policy bleibt geladen. Der Zugriff ist danach wieder erlaubt.'
     remove_policy deny
     admin

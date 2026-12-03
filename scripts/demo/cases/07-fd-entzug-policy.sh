@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Kapitel 7: Ein Bash-Prozess hält fünf FDs offen. Vorher/nachher zeigen
-# /proc und PEP-Logs den selektiven Entzug bei unveränderter Prozessidentität.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 7: A Bash process holds five FDs open. Before-and-after views of
+# /proc and PEP logs show selective revocation while the process identity stays the same.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '7. Bereits geöffnete FDs durch eine neue Policy entziehen'
 
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         'Bisher wurde eine Datei jeweils neu geöffnet. Jetzt soll eine Policy auch auf Dateien wirken, die ein laufender Prozess bereits geöffnet hat.'
     chapter_section 'Aktion' \
@@ -26,7 +26,7 @@ exec 10<\"$target\" öffnet die Datei zum Lesen und hält sie als FD 10 in diese
     explain 'Die Einträge 10, 11 und 12 zeigen auf $target, 13 und 14 auf $safe. '
 
 
-    #Seite 2
+    #Page 2
     chapter_start '7a. Derselbe Prozess – jetzt Deny veröffentlichen'
     chapter_section 'Ausgangslage' \
         "Der Prozess $probe_pid hält die Dateien weiterhin offen."
@@ -41,7 +41,7 @@ exec 10<\"$target\" öffnet die Datei zum Lesen und hält sie als FD 10 in diese
     revoke_offset="$(wc -l < "$demo_root/runtime.log")"
     policy revoke deny ''
     expect_revoked --native
-    # Der Entzug muss sowohl in /proc als auch im tatsächlichen PEP-Log belegt sein.
+    # Verify revocation in both /proc and the actual PEP log.
     local revoked_fd
     for revoked_fd in 10 11 12; do
         wait_log "USERSPACE_PEP closed pid=$probe_pid fd=$revoked_fd " "$revoke_offset"
@@ -51,7 +51,7 @@ exec 10<\"$target\" öffnet die Datei zum Lesen und hält sie als FD 10 in diese
     explain 'FD 10, 11 und 12 fehlen. Die Kontroll-FDs 13 und 14 sind weiterhin vorhanden; der Bash-Prozess läuft weiter.'
 
 
-    #Seite 3
+    #Page 3
     step 'Der Vergleich ist abgeschlossen. Jetzt beenden wir den Bash-Prozess und entfernen die Policy für das nächste Kapitel.'
     stop_probe
     remove_policy revoke

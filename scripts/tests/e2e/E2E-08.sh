@@ -15,8 +15,8 @@ deny
 EOF
 wait_for_access deny "gültige Rollback-Ausgangspolicy"
 
-# Das fehlende Semikolon macht das Update ungültig. Die zuvor aktive
-# Deny-Generation muss bestehen bleiben und die Runtime weiterlaufen.
+# The missing semicolon makes the update invalid. The previously active deny
+# generation must stay in effect, and the runtime must keep running.
 install_policy "60-rollback" <<EOF
 policy "e2e rollback invalid"
 deny

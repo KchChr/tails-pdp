@@ -1,8 +1,8 @@
-//! Kernel-Binary mit File-Open-LSM-Hook und verifierbegrenzter Tail-Call-Kette.
+//! Kernel binary with the file-open LSM hook and a verifier-bounded tail-call chain.
 //!
-//! Gemeinsame ABI-Typen stammen aus `tails-pdp-common`; generierte Kerneltypen aus
-//! `vmlinux` werden zur Requestgewinnung verwendet. Das Objekt wird durch Aya gebaut
-//! und in die Userspace-Runtime eingebettet. Es ist kein separat gestarteter Prozess.
+//! Shared ABI types come from `tails-pdp-common`. Request extraction uses
+//! generated kernel types from `vmlinux`. Aya builds the object, which is
+//! embedded in the userspace runtime and runs in kernel context.
 
 #![no_std]
 #![no_main]

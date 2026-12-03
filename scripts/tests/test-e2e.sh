@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
-# Hauptdatei der privilegierten End-to-End-Tests für tails-pdp.
+# Entry point for the privileged tails-pdp end-to-end tests.
 #
-# Sie richtet eine gemeinsame Testumgebung ein, startet die echte Runtime und
-# ruft anschließend für jede Test-ID genau ein Szenarioskript unter scripts/tests/e2e auf.
-# Der Lauf verändert vorübergehend /sys/fs/bpf/tails-pdp und gehört deshalb auf
-# ein dafür vorgesehenes Linux-Testsystem.
+# Sets up a shared test environment, starts the actual runtime, and then
+# invokes one scenario script under scripts/tests/e2e for each test ID.
+# The run temporarily modifies /sys/fs/bpf/tails-pdp. Use the dedicated
+# Linux test system.
 
 set -Eeuo pipefail
 
@@ -28,8 +28,8 @@ readonly SCENARIOS=(
     E2E-10.sh
 )
 
-# Root wird für BPF-LSM, gepinnte Maps und ptrace-basiertes FD-Enforcement
-# benötigt. Beim erneuten Aufruf bleiben nur unterstützte Variablen erhalten.
+# BPF LSM, pinned maps, and ptrace-based FD enforcement require root.
+# Only supported environment variables are preserved on re-execution.
 if [[ "${EUID}" -ne 0 ]]; then
     exec sudo --preserve-env=TAILS_PDP_BIN,ADM_TOOL_BIN,E2E_TIMEOUT_SECONDS,TAILS_PDP_TEST_RESULTS_DIR "$0" "$@"
 fi
@@ -97,7 +97,7 @@ cleanup() {
         wait "$runtime_pid" 2>/dev/null || true
     fi
 
-    # Gepinnte Test-Maps dürfen nachfolgende Läufe nicht beeinflussen.
+    # Prevent pinned test maps from affecting later runs.
     bash "$PROJECT_ROOT/scripts/remove-maps.sh" >/dev/null 2>&1 || true
 
     if [[ -n "${TAILS_PDP_TEST_RESULTS_DIR:-}" ]]; then

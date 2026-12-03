@@ -1,4 +1,4 @@
-//! Öffnet die ausgewählten BPF-Pins lesend mit den gemeinsamen Map-Werttypen.
+//! Opens selected BPF pins for reading using the shared map value types.
 
 use std::path::PathBuf;
 

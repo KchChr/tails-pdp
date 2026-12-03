@@ -1,14 +1,14 @@
-//! Messmarkierungen für Empfang, Aktivierung und FD-Nachbewertung; kein Auditjournal.
+//! Measurement markers for receipt, activation, and FD re-evaluation.
 
 //! Opt-in measurement markers. Linux CLOCK_MONOTONIC matches Python monotonic_ns.
 use std::sync::OnceLock;
 
-/// Schreibt unter Linux bei `TAILS_PDP_TIMING=1` einen Monotonzeitmarker auf stderr.
+/// On Linux, writes a monotonic timestamp to stderr when `TAILS_PDP_TIMING=1`.
 ///
-/// `event` bezeichnet die Phase, `generation` ordnet den Zustand zu. Die Einstellung
-/// wird beim ersten Aufruf gecacht. Deaktiviert oder außerhalb von Linux ist der
-/// Aufruf wirkungslos; Zeitermittlungsfehler werden ignoriert. Marker verursachen
-/// Messaufwand und sind mit Python-`monotonic_ns` auf demselben System vergleichbar.
+/// `event` identifies the phase and `generation` identifies the state. The setting
+/// is cached on the first call. The call has no effect when disabled or outside
+/// Linux, and ignores clock read errors. Markers add measurement overhead and
+/// are comparable to Python's `monotonic_ns` on the same system.
 pub fn mark(event: &str, generation: u32) {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     if !*ENABLED.get_or_init(|| std::env::var("TAILS_PDP_TIMING").as_deref() == Ok("1")) {

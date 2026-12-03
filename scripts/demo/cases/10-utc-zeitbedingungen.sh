@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Kapitel 10: UTC-Felder ergänzen die Modulo-Demo. Immer wahre Vergleiche
-# vermeiden eine Abhängigkeit von der Vorführungszeit und zeigen Deny-Vorrang.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 10: UTC fields extend the modulo demonstration. Always-true
+# comparisons make the demo independent of the current time and show deny precedence.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '10. UTC-Zeitbedingung und abschließende Inspektion'
 
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         'Neben Unix-Zeit mit Modulus unterstützt der Prototyp UTC-Zeitfelder.'
     chapter_section 'Aktion' \
@@ -22,7 +22,7 @@
     show_decision allow allow "$target"
 
 
-    #Seite 2
+    #Page 2
     step 'Die zusätzliche UTC-Deny-Policy wird veröffentlicht.'
     policy utc deny '    environment.utc.hour >= 0;'
     explain 'Die zusätzliche UTC-Deny-Policy hat Vorrang.'

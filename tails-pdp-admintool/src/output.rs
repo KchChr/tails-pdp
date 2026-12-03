@@ -1,7 +1,7 @@
-//! Textdarstellung gelesener Mapwerte und ergänzender Namen aus den Quelldateien.
+//! Text output for map values and display names from source files.
 //!
-//! Hashwerte ohne verfügbaren Originalnamen bleiben als Hashdarstellung sichtbar.
-//! Die Ausgabe ist keine atomare Aufzeichnung aller parallel wechselnden Maps.
+//! Displays the hash itself when the original name is unavailable.
+//! Reads from multiple concurrently changing maps can reflect different points in time.
 
 use std::collections::HashMap;
 

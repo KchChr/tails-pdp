@@ -1,4 +1,4 @@
-//! Dateiattribute validieren, Identitäten auflösen und eine vorbereitete Bank aktivieren.
+//! Validates attributes from files, resolves identities, and activates a prepared bank.
 
 use std::{
     env, fs,
@@ -24,12 +24,12 @@ const SYSTEM_ATTRIBUTES_FILE_NAME: &str = "system.attributes";
 const SUBJECT_ATTRIBUTES_DIRECTORY_NAME: &str = "subjects";
 const RESOURCE_ATTRIBUTES_DIRECTORY_NAME: &str = "resources";
 
-/// Gepinnte strukturierte Attribut-HashMap mit den gemeinsamen binären Schlüssel-/Werttypen.
+/// Pinned structured attribute hash map using the shared binary key and value types.
 pub type AttributeMap = AyaHashMap<MapData, AttributeKey, AttributeValue>;
-/// Array mit der aktiven Attributgeneration in Slot 0.
+/// Array holding the active attribute generation in slot 0.
 pub type AttributeGenerationMap = Array<MapData, u32>;
 
-/// Besitzt Attribut- und Generationsmap für einen generationenbasierten Bankwechsel.
+/// Owns the attribute and generation maps used to switch banks by generation.
 pub struct AttributeMaps {
     attributes: AttributeMap,
     generation: AttributeGenerationMap,
@@ -44,22 +44,22 @@ struct ParsedAttribute {
     value: AttributeValue,
 }
 
-/// Bestimmt `attributes/` relativ zum aktuellen Arbeitsverzeichnis.
+/// Resolves `attributes/` relative to the current working directory.
 ///
 /// # Errors
 ///
-/// Fehler der Arbeitsverzeichnisermittlung werden zurückgegeben.
+/// Returns an error if the working directory cannot be determined.
 pub fn default_stream_attributes_directory() -> anyhow::Result<PathBuf> {
     Ok(env::current_dir()
         .context("failed to determine current working directory")?
         .join(STREAM_ATTRIBUTES_DIRECTORY_NAME))
 }
 
-/// Öffnet die vorhandenen Pins `ATTRIBUTES` und `ATTRIBUTE_GENERATION`.
+/// Opens the existing `ATTRIBUTES` and `ATTRIBUTE_GENERATION` pins.
 ///
 /// # Errors
 ///
-/// Fehlende Pins, unpassende Maptypen und unzureichende Zugriffsrechte liefern Fehler.
+/// Returns an error for missing pins, incompatible map types, or insufficient permissions.
 pub fn open_attribute_maps() -> anyhow::Result<AttributeMaps> {
     let attributes = open_pinned_hash_map("ATTRIBUTES")?;
     let generation = open_pinned_array("ATTRIBUTE_GENERATION")?;
@@ -69,15 +69,15 @@ pub fn open_attribute_maps() -> anyhow::Result<AttributeMaps> {
     })
 }
 
-/// Lädt den vollständigen initialen Attributstand und aktiviert dessen Bank.
+/// Loads the complete initial attribute set and activates its bank.
 ///
-/// `attribute_maps` wird beschrieben; `enforcement_triggers` erhält nach Aktivierung
-/// eine Benachrichtigung. Fehlende Verzeichnisse und eine initiale DEFCON-Datei werden angelegt.
+/// Writes to `attribute_maps` and notifies `enforcement_triggers` after activation.
+/// Creates missing directories and an initial DEFCON file.
 ///
 /// # Errors
 ///
-/// Ungültige Daten, Dateizugriffs-/Kapazitäts-/Mapfehler oder ein geschlossener
-/// Triggerkanal werden zurückgegeben. Ein Benachrichtigungsfehler kann nach Aktivierung auftreten.
+/// Returns errors for invalid data, file access, capacity, map access, and a
+/// closed trigger channel. Notification can fail after activation.
 pub fn write_current_attributes(
     attribute_maps: &mut AttributeMaps,
     enforcement_triggers: &mpsc::Sender<EnforcementTrigger>,
@@ -88,15 +88,15 @@ pub fn write_current_attributes(
     notify_attribute_activation(enforcement_triggers, generation)
 }
 
-/// Beobachtet rekursiv Attributveröffentlichungen und entfernt bzw. ersetzt geänderte Werte.
+/// Watches attribute publications recursively and removes or replaces changed values.
 ///
-/// Übernimmt `attribute_maps` als exklusiv geliehene Maps und besitzt den Trigger-Sender.
-/// Ungültige laufende Updates lassen den aktiven Stand erhalten und werden protokolliert.
+/// Borrows `attribute_maps` exclusively and takes ownership of the trigger sender.
+/// Logs invalid updates and preserves the active state.
 ///
 /// # Errors
 ///
-/// Watcher-/Einrichtungsfehler und ein nach Aktivierung geschlossener Triggerkanal
-/// beenden die Aufgabe. Parse-/Kapazitäts-/Commitfehler eines Updates werden abgefangen.
+/// Watcher or setup failures and a trigger channel found closed after activation
+/// stop the task. Parse, capacity, and commit errors for individual updates are handled.
 pub async fn run_attribute_updater(
     attribute_maps: &mut AttributeMaps,
     enforcement_triggers: mpsc::Sender<EnforcementTrigger>,
@@ -192,10 +192,10 @@ fn apply_attribute_directory(
     Ok(())
 }
 
-/// Liest globale, UID- und rekursive Ressourcenattribute in eine eindeutige sortierte Darstellung.
+/// Reads global, UID, and recursive resource attributes into a unique, sorted representation.
 ///
-/// Ressourcen werden auf Gerät/Inode aufgelöst; doppelte Schlüssel und ungültige
-/// Namen/Werte werden vor dem Commit abgelehnt.
+/// Resources are resolved to device and inode. Duplicate keys and invalid names
+/// or values are rejected before commit.
 fn read_attribute_directory(directory: &Path) -> anyhow::Result<Vec<ParsedAttribute>> {
     let mut attributes = Vec::new();
     let system_path = directory.join(SYSTEM_ATTRIBUTES_FILE_NAME);
@@ -510,11 +510,11 @@ impl AttributeStore for AttributeMaps {
     }
 }
 
-/// Bereitet ausschließlich die inaktive Bank vor und aktiviert sie erst nach vollständigem Schreiben.
+/// Prepares only the inactive bank and activates it after all entries have been written.
 ///
-/// Vor dem Löschen wird gegen tatsächliche Mapkapazität minus beibehaltene Einträge
-/// geprüft. Fehler vor Aktivierung erhalten die aktive Generation; Teilreste in der
-/// inaktiven Bank können beim nächsten Versuch ersetzt werden.
+/// Before clearing the bank, checks actual map capacity minus retained entries.
+/// Errors before activation preserve the active generation. A later attempt
+/// can replace partially written contents of the inactive bank.
 fn commit_attributes(
     attribute_maps: &mut impl AttributeStore,
     attributes: &[ParsedAttribute],

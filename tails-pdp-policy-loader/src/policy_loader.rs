@@ -1,4 +1,4 @@
-//! Kompatibilitätsprüfung der vorhandenen BPF-Pins vor dem Laden des Kernelobjekts.
+//! Checks existing BPF pins for compatibility before loading the kernel object.
 
 use std::{mem::size_of, path::Path};
 
@@ -53,16 +53,16 @@ fn verify_pinned_map_layout(
     );
 }
 
-/// Prüft Schlüsselgröße, Wertgröße und Kapazität aller bekannten vorhandenen Pins.
+/// Checks the key size, value size, and capacity of all known existing pins.
 ///
-/// Fehlende Pins sind zulässig und werden anschließend durch den eBPF-Loader angelegt.
-/// Die Prüfung verändert oder entfernt keine Map.
+/// Missing pins are allowed. The eBPF loader creates them later.
+/// The check leaves existing maps in place and unchanged.
 ///
 /// # Errors
 ///
-/// Nicht lesbare Mapmetadaten und inkompatible Größen/Kapazitäten liefern einen
-/// Fehler mit erwartetem und tatsächlichem Layout. Alte Pins müssen nach Beenden
-/// der Runtime bewusst bereinigt werden.
+/// Unreadable map metadata or incompatible sizes or capacities cause an error
+/// that reports the expected and actual layouts. Stale pins require explicit
+/// cleanup after the runtime stops.
 pub fn verify_pinned_map_layouts() -> anyhow::Result<()> {
     verify_pinned_map_layout(
         "FILE_OPEN_STATIC_POLICIES",

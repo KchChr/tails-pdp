@@ -1,9 +1,9 @@
-//! Rekursives asynchrones Inotify-Watching ohne festen Debounce-Timer.
+//! Recursive asynchronous inotify watching without a fixed debounce timer.
 //!
-//! Nur Veröffentlichungs-/Entfernungsereignisse relevanter Dateiendungen werden gemeldet;
-//! Schreibereignisse temporärer Dateien sind keine Aktivierung. Die Loader lesen danach
-//! den vollständigen Bestand erneut. Neue/entfernte Unterverzeichnisse und Queue-Überläufe
-//! werden behandelt. Auf anderen Betriebssystemen liefern die Einstiegspunkte Fehler.
+//! Reports publication and removal events for relevant extensions.
+//! Writes to staged files do not trigger activation. On a reported event,
+//! loaders reread the entire set. The watcher handles added or removed
+//! subdirectories and queue overflows. Other operating systems return errors.
 
 use std::path::Path;
 
@@ -32,7 +32,7 @@ mod imp {
         | libc::IN_MOVE_SELF
         | libc::IN_ONLYDIR;
 
-    /// Besitzt den Inotify-Deskriptor, registrierte Verzeichnisse und den Dateiendungsfilter.
+    /// Owns the inotify descriptor, registered directories, and file extension filter.
     pub struct DirectoryWatcher {
         fd: AsyncFd<OwnedFd>,
         recursive: bool,
@@ -42,16 +42,16 @@ mod imp {
     }
 
     impl DirectoryWatcher {
-        /// Erzeugt einen Watcher auf `path`; `recursive` registriert auch Unterverzeichnisse.
+        /// Watches `path`. Set `recursive` to register subdirectories as well.
         ///
-        /// `extension` ist die relevante Dateiendung ohne Punkt, etwa `policy`.
+        /// Set `extension` to the file extension without its leading dot, such as `policy`.
         ///
         /// # Errors
         ///
-        /// Fehler von Inotify, Verzeichniszugriff und Tokio-Registrierung werden zurückgegeben.
-        /// Unter Linux ist eine aktive Tokio-Runtime mit I/O-Treiber erforderlich;
-        /// Tokio kann ohne Runtime-Kontext beim Registrieren einen Panic auslösen.
-        /// Auf Nicht-Linux-Plattformen ist der Watcher nicht implementiert.
+        /// Returns inotify, directory access, and Tokio registration errors.
+        /// Linux requires an active Tokio runtime with an I/O driver.
+        /// Tokio registration can panic outside a runtime.
+        /// The watcher is implemented only on Linux.
         pub fn new(path: &Path, recursive: bool, extension: &str) -> anyhow::Result<Self> {
             let raw_fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
             if raw_fd == -1 {
@@ -73,15 +73,15 @@ mod imp {
             Ok(watcher)
         }
 
-        /// Wartet auf eine relevante Veröffentlichung/Löschung bzw. erforderliche Neusynchronisierung.
+        /// Waits for a relevant publication, deletion, or required resynchronization.
         ///
-        /// Mehrere Ereignisse können gemeinsam gelesen werden; es wird kein Dateidiff geliefert.
-        /// Der Aufrufer liest den vollständigen Zustand nach Rückkehr.
+        /// A read can group several events and provides no file-level diff.
+        /// The caller rereads the full state when the function returns.
         ///
         /// # Errors
         ///
-        /// Inotify-Lese-/Registrierungs-/Verzeichnisfehler werden zurückgegeben;
-        /// auf Nicht-Linux-Plattformen ist der Aufruf nicht implementiert.
+        /// Returns inotify read, registration, and directory errors.
+        /// The function is implemented only on Linux.
         pub async fn wait_for_change(&mut self) -> anyhow::Result<()> {
             loop {
                 let mut guard = self.fd.readable_mut().await?;
@@ -302,33 +302,33 @@ mod imp {
 mod imp {
     use std::path::Path;
 
-    /// Besitzt den Inotify-Deskriptor, registrierte Verzeichnisse und den Dateiendungsfilter.
+    /// Owns the inotify descriptor, registered directories, and file extension filter.
     pub struct DirectoryWatcher;
 
     impl DirectoryWatcher {
-        /// Erzeugt einen Watcher auf `path`; `recursive` registriert auch Unterverzeichnisse.
+        /// Watches `path`. Set `recursive` to register subdirectories as well.
         ///
-        /// `extension` ist die relevante Dateiendung ohne Punkt, etwa `policy`.
+        /// Set `extension` to the file extension without its leading dot, such as `policy`.
         ///
         /// # Errors
         ///
-        /// Fehler von Inotify, Verzeichniszugriff und Tokio-Registrierung werden zurückgegeben.
-        /// Unter Linux ist eine aktive Tokio-Runtime mit I/O-Treiber erforderlich;
-        /// Tokio kann ohne Runtime-Kontext beim Registrieren einen Panic auslösen.
-        /// Auf Nicht-Linux-Plattformen ist der Watcher nicht implementiert.
+        /// Returns inotify, directory access, and Tokio registration errors.
+        /// Linux requires an active Tokio runtime with an I/O driver.
+        /// Tokio registration can panic outside a runtime.
+        /// The watcher is implemented only on Linux.
         pub fn new(_path: &Path, _recursive: bool, _extension: &str) -> anyhow::Result<Self> {
             anyhow::bail!("inotify directory watching is only available on Linux")
         }
 
-        /// Wartet auf eine relevante Veröffentlichung/Löschung bzw. erforderliche Neusynchronisierung.
+        /// Waits for a relevant publication, deletion, or required resynchronization.
         ///
-        /// Mehrere Ereignisse können gemeinsam gelesen werden; es wird kein Dateidiff geliefert.
-        /// Der Aufrufer liest den vollständigen Zustand nach Rückkehr.
+        /// A read can group several events and provides no file-level diff.
+        /// The caller rereads the full state when the function returns.
         ///
         /// # Errors
         ///
-        /// Inotify-Lese-/Registrierungs-/Verzeichnisfehler werden zurückgegeben;
-        /// auf Nicht-Linux-Plattformen ist der Aufruf nicht implementiert.
+        /// Returns inotify read, registration, and directory errors.
+        /// The function is implemented only on Linux.
         pub async fn wait_for_change(&mut self) -> anyhow::Result<()> {
             anyhow::bail!("inotify directory watching is only available on Linux")
         }
@@ -337,11 +337,11 @@ mod imp {
 
 pub use imp::DirectoryWatcher;
 
-/// Erzeugt einen rekursiven Watcher auf `path` für `extension` ohne führenden Punkt.
+/// Recursively watches `path` for `extension`, specified without a leading dot.
 ///
 /// # Errors
 ///
-/// Es gelten die Fehler- und Tokio-Runtime-Voraussetzungen von [`DirectoryWatcher::new`].
+/// See [`DirectoryWatcher::new`] for errors and Tokio runtime requirements.
 pub fn watch_directory_recursive(path: &Path, extension: &str) -> anyhow::Result<DirectoryWatcher> {
     DirectoryWatcher::new(path, true, extension)
 }

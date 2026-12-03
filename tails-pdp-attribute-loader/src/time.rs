@@ -1,4 +1,4 @@
-//! Unix-Sekunden der Systemzeit in die gemeinsame CURRENT_TIME-Map schreiben.
+//! Writes wall-clock time in Unix seconds to the shared `CURRENT_TIME` map.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -14,20 +14,20 @@ fn current_unix_timestamp() -> anyhow::Result<u64> {
         .as_secs())
 }
 
-/// Öffnet die vorhandene `CURRENT_TIME`-Arraymap mit `u64`-Unix-Sekunden in Slot 0.
+/// Opens the existing `CURRENT_TIME` array map holding `u64` Unix seconds in slot 0.
 ///
 /// # Errors
 ///
-/// Fehlende oder nicht lesbare Pins und unpassende Maptypen liefern Fehler.
+/// Returns errors for missing or unreadable pins and incompatible map types.
 pub fn open_current_time_map() -> anyhow::Result<Array<MapData, u64>> {
     open_pinned_array("CURRENT_TIME")
 }
 
-/// Schreibt die aktuelle Systemzeit als Unix-Sekunden in Slot 0 der übergebenen Map.
+/// Writes the current wall-clock time as Unix seconds to slot 0 of the supplied map.
 ///
 /// # Errors
 ///
-/// Systemzeit vor der Unix-Epoch und fehlgeschlagene Mapwrites werden zurückgegeben.
+/// Returns an error if the clock is before the Unix epoch or the map write fails.
 pub fn write_current_time(current_time: &mut Array<MapData, u64>) -> anyhow::Result<()> {
     current_time
         .set(0, current_unix_timestamp()?, 0)
@@ -35,14 +35,14 @@ pub fn write_current_time(current_time: &mut Array<MapData, u64>) -> anyhow::Res
     Ok(())
 }
 
-/// Aktualisiert die exklusiv geliehene Zeitmap initial und im Ein-Sekunden-Takt.
+/// Updates the exclusively borrowed time map once at startup and every second thereafter.
 ///
-/// Es wird Systemzeit, nicht Monotonzeit geschrieben. UTC-Komponenten leitet
-/// die gemeinsame Policylogik daraus ab.
+/// The map uses wall-clock time. The shared policy logic derives its UTC
+/// components from those Unix seconds.
 ///
 /// # Errors
 ///
-/// Zeitermittlungs- und Mapwritefehler beenden die Aufgabe.
+/// A clock read or map write error ends the task.
 pub async fn run_current_time_updater(
     current_time: &mut Array<MapData, u64>,
 ) -> anyhow::Result<()> {

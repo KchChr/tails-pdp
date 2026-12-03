@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Gemeinsame Hilfsfunktionen der privilegierten E2E-Szenarien.
+# Shared helpers for privileged end-to-end scenarios.
 
 require_e2e_environment() {
     local variable
@@ -107,8 +107,8 @@ wait_for_generation_change() {
     fail "Timeout beim Warten auf einen Generationswechsel: $description"
 }
 
-# Dateien werden mit einer vom Watcher ignorierten Endung geschrieben und erst
-# anschließend atomar aktiviert. Dadurch sieht die Runtime keine Teildateien.
+# Stage files with an extension the watcher ignores, then publish them
+# atomically so the runtime only sees complete files.
 install_policy() {
     local name="$1"
     local temporary="$POLICY_DIR/$name.tmp"

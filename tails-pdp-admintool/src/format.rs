@@ -1,8 +1,8 @@
-//! Schreibweisen der Policy-Sprache für die lesende Map-Darstellung.
+//! Formats map contents using the policy language syntax.
 
 use tails_pdp_common::{ANY_SUBJECT, Entitlement, StreamAttribute, StreamOperator};
 
-/// Zeigt nur tatsächlich gesetzte UID- und Kommando-Filter an.
+/// Shows only the UID and command filters set on the policy.
 pub(crate) fn policy_filters(subject: u32, command: &str) -> String {
     let mut fields = String::new();
     if subject != ANY_SUBJECT {
@@ -46,7 +46,7 @@ pub(crate) fn time_condition(
     format!("{field} {} {value};", operator_symbol(operator))
 }
 
-/// Ergänzt die technische Zeitbedingung nur, wenn sie tatsächlich aktiviert ist.
+/// Includes the time condition only when it is enabled.
 pub(crate) fn legacy_condition(
     enabled: bool,
     attribute: StreamAttribute,

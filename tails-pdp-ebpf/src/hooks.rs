@@ -1,5 +1,5 @@
-//! File-Open-Einstieg: bestehende negative BPF-LSM-Entscheidung erhalten und
-//! statische Auswertung per Tail-Call starten. Fehlt die Kette, wird mit EPERM abgelehnt.
+//! File-open entry point that preserves an earlier BPF LSM denial and tail-calls
+//! static evaluation. An incomplete chain denies the request with `EPERM`.
 
 use aya_ebpf::{EbpfContext, macros::lsm, programs::LsmContext};
 use tails_pdp_common::LSM_DENY;
@@ -7,9 +7,10 @@ use tails_pdp_common::LSM_DENY;
 use crate::maps::{FILE_OPEN_JUMP_TABLE, TAIL_IDX_FILE_OPEN_STATIC};
 
 #[lsm(hook = "file_open")]
-/// Bewahrt `ctx`-Vorgängerfehler und startet die statische Tail-Call-Stufe.
+/// Preserves a nonzero return value from the preceding BPF LSM program
+/// and otherwise tail-calls the static policy evaluation stage.
 ///
-/// Bei Rückkehr eines fehlgeschlagenen Tail-Calls wird die Dateiöffnung abgelehnt.
+/// If the tail call fails and returns, the hook denies the file open.
 pub fn file_open(ctx: LsmContext) -> i32 {
     // BPF LSM appends the previous program's return value after the hook's declared arguments.
     // Preserve an earlier denial instead of overriding another security module.

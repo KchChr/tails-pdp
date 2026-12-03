@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Kapitel 8: Deny ist bereits geladen, seine Bedingung aber zunächst falsch.
-# Nur die Attributgeneration darf sich durch den Auslöser ändern.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 8: A deny policy is already loaded, but its condition is initially false.
+# The trigger must change only the attribute generation.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '8. FD-Entzug ausschließlich durch Attributänderung'
 
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         'Im Authorization Context gilt system.defcon == 5. Vor dem Öffnen wird eine Deny-Policy mit system.defcon <= 2 installiert. Die Policy ist aktiviert, ihre Bedingung ist jedoch noch nicht erfüllt.'
     chapter_section 'Aktion' \
@@ -18,7 +18,7 @@
     start_probe
 
 
-    #Seite 2
+    #Page 2
     chapter_start '8a. Nur das Systemattribut ändern'
     chapter_section 'Ausgangslage' \
         'Die Policy ist bereits geladen und der Beobachter hält seine FDs offen.'
@@ -45,7 +45,7 @@
     expect_revoked
 
 
-    #Seite 3
+    #Page 3
     step 'Löschen der Policy.'
     stop_probe
     remove_policy revoke

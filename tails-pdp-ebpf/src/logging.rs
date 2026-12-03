@@ -1,7 +1,7 @@
-//! Opt-in Kernel-Debuglogging mit ausführlichem und reduziertem Deny-Modus.
+//! Opt-in kernel debug logging with verbose and deny-only modes.
 //!
-//! Printk-Ausgaben sind Diagnosehilfe, kein vollständiges Auditjournal und keine
-//! kostenfreie Instrumentierung für Performance-Messungen.
+//! Printk output is diagnostic. It provides no complete audit trail
+//! and incurs overhead in performance measurements.
 
 use tails_pdp_common::kernel_logging::KernelLogMode;
 
@@ -17,7 +17,7 @@ pub(crate) fn deny_debug_enabled() -> bool {
     mode().logs_denials()
 }
 
-/// Meldungen, die sowohl im ausführlichen als auch im Deny-Modus sichtbar sind.
+/// Messages visible in both verbose and deny-only modes.
 #[macro_export]
 macro_rules! deny_printk {
     ($fmt:expr $(, $arg:expr)* $(,)?) => {{

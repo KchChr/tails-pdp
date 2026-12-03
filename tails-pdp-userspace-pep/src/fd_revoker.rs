@@ -1,20 +1,20 @@
-//! Interner selektiver Remote-FD-Entzug mit ptrace unter x86_64-Linux.
+//! Internal selective remote FD revocation using ptrace on x86_64 Linux.
 //!
-//! Es werden temporär Instruktionsbytes und Register des Zielthreads verändert.
-//! Die Wiederherstellung wird auch nach einem fehlgeschlagenen injizierten close versucht;
-//! Wiederherstellungsfehler sind echte Fehler, keine garantierte Rückabwicklung.
-//! Ein paralleler FD-Wechsel und andere Threads sind nicht global angehalten.
+//! Temporarily modifies the target thread's instruction bytes and registers.
+//! Restoration is attempted even if the injected `close` fails.
+//! Restoration failures are reported, so rollback is not guaranteed.
+//! Other threads and concurrent FD changes are not stopped globally.
 
 use anyhow::{Context, bail};
 
-/// Versucht `fd` in Prozess `pid` durch einen injizierten close-Systemaufruf zu schließen.
+/// Attempts to close `fd` in process `pid` by injecting a `close` system call.
 ///
 /// # Errors
 ///
-/// Negative FDs, geschützte PIDs (0, 1, eigener Prozess), fehlende ptrace-Rechte,
-/// Attach-/Stop-/Register-/Instruktions-/Systemaufruf-/Restorefehler liefern Fehler.
-/// Außerhalb von x86_64-Linux ist die Operation nicht implementiert.
-/// Ein numerischer FD ist keine stabile Identität; Wiederverwendung bleibt ein Race.
+/// Returns errors for negative FDs, protected PIDs (0, 1, and this process), missing
+/// ptrace permissions, or failures during attach, stop, register or instruction access, the syscall, or restoration.
+/// The operation is implemented only on x86_64 Linux.
+/// Numeric FDs can be reused, so their identities can change during revocation.
 pub fn close_remote_fd(pid: u32, fd: i32) -> anyhow::Result<()> {
     close_remote_fd_impl(pid, fd)
 }
@@ -24,7 +24,7 @@ fn close_remote_fd_impl(pid: u32, fd: i32) -> anyhow::Result<()> {
     if fd < 0 {
         bail!("invalid negative fd {fd}");
     }
-    // 0: kein Userspace-Prozess, 1: systemd , std:process:id : der Prozess selbst
+    // Protect PID 0, PID 1 (init), and the current process (`std::process::id()`).
     if pid == 0 || pid == 1 || pid == std::process::id() {
         bail!("refusing to close fd {fd} in protected pid {pid}");
     }
@@ -60,10 +60,10 @@ impl TracedProcess {
         })
     }
 
-    /// Sichert Register und Instruktion, injiziert close und versucht anschließend beide Zustände wiederherzustellen.
+    /// Saves registers and instruction bytes, injects `close`, and attempts to restore both.
     ///
-    /// Restoreversuche werden unabhängig vom Systemaufrufergebnis ausgeführt. Ein
-    /// Restorefehler wird zurückgegeben; fehlerfreie Wiederherstellung wird nicht zugesichert.
+    /// Restoration is attempted regardless of the syscall result. Any restoration
+    /// failure is returned to the caller.
     fn close_fd(&mut self, fd: i32) -> anyhow::Result<()> {
         let original_regs = ptrace_getregs(self.pid).context("PTRACE_GETREGS failed")?;
         let original_word =

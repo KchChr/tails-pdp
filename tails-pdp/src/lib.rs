@@ -1,27 +1,27 @@
-//! Lade- und Tail-Call-Spezifikation des File-Open-LSM-Programms.
+//! Loading and tail-call configuration for the file-open LSM program.
 //!
-//! [`LSM_PROGRAMS`] benennt alle zu ladenden Programme. Nur der Einstiegshook wird
-//! angehängt; die weiteren Programme werden über [`FILE_OPEN_TAIL_PROGRAMS`] verkettet.
-//! Der ausführbare Runtime-Einstieg initialisiert Maps und Konfiguration vor dem Attach.
-//! Linux mit BPF-LSM/BTF und passenden Rechten ist das Ausführungsziel.
+//! [`LSM_PROGRAMS`] lists all programs to load. Only the entry hook is attached.
+//! [`FILE_OPEN_TAIL_PROGRAMS`] chains the other programs through tail calls.
+//! The runtime executable initializes maps and configuration before attaching the hook.
+//! Execution requires Linux with BPF LSM and BTF support and suitable permissions.
 
-/// Tail-Call-Slot der statischen Auswertung.
+/// Tail-call slot for static evaluation.
 pub const TAIL_IDX_FILE_OPEN_STATIC: u32 = 0;
-/// Tail-Call-Slot der Zeit-/Attributauswertung.
+/// Tail-call slot for time and attribute evaluation.
 pub const TAIL_IDX_FILE_OPEN_STREAM: u32 = 1;
-/// Tail-Call-Slot der Deny-Overrides-Kombination.
+/// Tail-call slot for the deny-overrides combiner.
 pub const TAIL_IDX_FILE_OPEN_COMBINE: u32 = 2;
-/// Ein zu ladendes LSM-Programm mit Hookzuordnung und Attachentscheidung.
+/// LSM program to load, its target hook, and whether to attach it.
 pub struct LsmProgramSpec {
-    /// Symbolname im eingebetteten eBPF-Objekt.
+    /// Symbol name in the embedded eBPF object.
     pub name: &'static str,
-    /// Kernel-LSM-Hook für Laden und Verifierprüfung.
+    /// Kernel LSM hook used for loading and verifier checks.
     pub hook: &'static str,
-    /// Nur `true` hängt das Programm direkt an; Tail-Call-Stufen bleiben unangehängt.
+    /// When `true`, attaches the program directly. Tail-call stages remain unattached.
     pub attach: bool,
 }
 
-/// Alle zu ladenden File-Open-Programme, einschließlich der drei Tail-Call-Stufen.
+/// All file-open programs to load, including the three tail-call stages.
 pub const LSM_PROGRAMS: [LsmProgramSpec; 4] = [
     LsmProgramSpec {
         name: "file_open",
@@ -45,7 +45,7 @@ pub const LSM_PROGRAMS: [LsmProgramSpec; 4] = [
     },
 ];
 
-/// Zuordnung von Jump-Table-Slots zu eBPF-Programmnamen; muss zu Kernelkonstanten passen.
+/// Jump-table slots mapped to eBPF program names. Must match the kernel-side constants.
 pub const FILE_OPEN_TAIL_PROGRAMS: [(u32, &str); 3] = [
     (
         TAIL_IDX_FILE_OPEN_STATIC,

@@ -1,22 +1,22 @@
-//! Gemeinsame Loggingmodi für den Userspace-Schalter und die Kernel-Ausgabe.
+//! Shared logging modes for the userspace switch and kernel output.
 
-/// Werte der nicht gepinnten `DEBUG_LOGGING`-Map.
+/// Values of the unpinned `DEBUG_LOGGING` map.
 ///
-/// Der bisherige Wert 1 bleibt ausführliches Debuglogging. Der reduzierte
-/// Deny-Modus unterdrückt Meldungen bereits vor dem Aufruf von `bpf_printk`.
+/// The existing value 1 still enables verbose debug logging. The reduced
+/// deny-only mode suppresses messages before calling `bpf_printk`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum KernelLogMode {
-    /// Keine Kernel-Debugausgaben; Standard ohne explizite Aktivierung.
+    /// Disables kernel debug output. This is the default.
     Off = 0,
-    /// Alle Diagnosemeldungen einschließlich Permit und Zwischenständen.
+    /// Includes all diagnostic messages, including permits and intermediate results.
     Verbose = 1,
-    /// Nur endgültige Deny-Entscheidungen und fehlgeschlagene Tail-Calls.
+    /// Includes only final denials and failed tail calls.
     Deny = 2,
 }
 
 impl KernelLogMode {
-    /// Interpretiert `TAILS_PDP_EBPF_DEBUG`; bisherige boolesche Werte bleiben gültig.
+    /// Parses `TAILS_PDP_EBPF_DEBUG`, including existing boolean values.
     pub fn from_setting(value: Option<&str>) -> Self {
         match value {
             None
@@ -28,7 +28,7 @@ impl KernelLogMode {
         }
     }
 
-    /// Dekodiert den Map-Wert; unbekannte Werte aktivieren keine Ausgabe.
+    /// Decodes the map value. Unknown values disable output.
     #[inline(always)]
     pub const fn from_raw(value: u32) -> Self {
         match value {
@@ -38,13 +38,13 @@ impl KernelLogMode {
         }
     }
 
-    /// Ob Permit-, UID- und Auswertungszwischenstände protokolliert werden.
+    /// Whether to log permits, UIDs, and intermediate evaluation results.
     #[inline(always)]
     pub const fn logs_verbose(self) -> bool {
         matches!(self, Self::Verbose)
     }
 
-    /// Ob endgültige Deny-Entscheidungen und Tail-Call-Fehler protokolliert werden.
+    /// Whether to log final denials and tail-call failures.
     #[inline(always)]
     pub const fn logs_denials(self) -> bool {
         matches!(self, Self::Verbose | Self::Deny)

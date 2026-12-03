@@ -13,7 +13,7 @@ toolPkgs.mkShell (tools.variables // {
   buildInputs = tools.packages;
 
   shellHook = ''
-    # kein -u/-e, damit der Hook nicht still abbricht
+    # Omit -u and -e to keep the hook from exiting silently.
     set -o pipefail
 
     export CARGO_HOME="$HOME/.cargo"
@@ -21,7 +21,7 @@ toolPkgs.mkShell (tools.variables // {
     # Compilers, rust-src and bpf-linker come from the shared Nix definition.
     # Keep Nix's binaries ahead of any old tools in ~/.cargo/bin.
 
-    # Vorab bereitgestellten Linker prüfen, niemals während der Demo installieren.
+    # Check the preinstalled linker. Never install it during the demo.
     setup-bpf-tools() {
       local WANT_BPF_LINKER="${tools.linker.version}"
       if ! command -v bpf-linker >/dev/null || ! bpf-linker -V 2>/dev/null | grep -q "bpf-linker $WANT_BPF_LINKER"; then

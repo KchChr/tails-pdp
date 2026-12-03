@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Redaktionsplan der Demo: Hier wird die Reihenfolge ausdrücklich festgelegt.
-# Im Worker einbinden, damit alle Kapitel dieselbe Runtime und Variablen nutzen.
-# Die fachlichen Kapitel bauen aufeinander auf; Änderungen entsprechend prüfen.
+# Defines the order of the demo chapters.
+# Source this file in the worker so all chapters share the same runtime and variables.
+# The chapters build on one another. Keep those dependencies in mind when editing.
 
     source "$PROJECT_ROOT/scripts/demo/cases/00-einfuehrung.sh"
-    # Die Fälle verwenden denselben Demo-Zustand und bauen aufeinander auf.
+    # The scenarios share demo state and depend on earlier scenarios.
     source "$PROJECT_ROOT/scripts/demo/cases/01-runtime-start.sh"
     source "$PROJECT_ROOT/scripts/demo/cases/02-statische-policies.sh"
     source "$PROJECT_ROOT/scripts/demo/cases/03-policy-lebenszyklus.sh"

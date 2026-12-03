@@ -1,7 +1,7 @@
-//! Lesen/Schreiben der CPU-lokalen Entscheidungsflags zwischen Tail-Call-Stufen.
+//! Reads and writes per-CPU decision flags between tail-call stages.
 //!
-//! Mapzugriffsfehler werden als fehlender Zustand zurückgegeben; die Aufrufer
-//! behandeln unvollständige Durchsetzung als Ablehnung.
+//! A map access failure is reported as missing state. Callers deny the request
+//! if enforcement cannot be completed.
 
 pub(crate) use tails_pdp_common::DecisionState;
 

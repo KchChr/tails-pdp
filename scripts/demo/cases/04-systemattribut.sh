@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Kapitel 4: Bei unveränderter Policy die Authorization Decision allein über einen
-# Systemattributwert ändern; Attribut- und Policygeneration sind getrennt.
-# Wird in demo_worker eingebunden und nutzt dessen Runtime und Arbeitsbereich.
+# Chapter 4: Change the authorization decision solely by changing a system
+# attribute. Policy and attribute generations are independent.
+# Sourced by demo_worker and uses its runtime and workspace.
 
     chapter_start '4. Dynamisches Systemattribut'
 
-    #Seite 1
+    #Page 1
     chapter_section 'Ausgangslage' \
         'system.defcon == 5'
     chapter_section 'Aktion' \
@@ -22,7 +22,7 @@
     run_cmd "cat $(printf '%q' "$target")"
 
 
-    #Seite 2
+    #Page 2
     step ' Es gilt system.defcon == 2.  Die bereits geladene Deny-Policy trifft jetzt zu.'
     attribute_before="$(generations)"
     attribute_offset="$(wc -l < "$demo_root/runtime.log")"
@@ -43,7 +43,7 @@
     admin show-active
 
 
-    #Seite 3
+    #Page 3
     step 'Es gilt wieder system.defcon == 5. Dieselbe Policy trifft nicht mehr zu.'
     attribute_before="$(generations)"
     attribute_offset="$(wc -l < "$demo_root/runtime.log")"
@@ -57,6 +57,6 @@
     run_cmd "cat $(printf '%q' "$target")"
 
 
-    #Seite 4
+    #Page 4
     step 'Die Demo-Policy dieses Kapitels wird entfernt.'
     remove_policy context

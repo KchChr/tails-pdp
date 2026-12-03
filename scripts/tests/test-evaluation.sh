@@ -6,8 +6,8 @@ if [[ -z "${TAILS_PDP_TEST_RESULTS_DIR:-}" ]]; then
     exec python3 "$PROJECT_ROOT/scripts/tests/evaluation/run.py" "$@"
 fi
 
-# Die kurzen /tmp-Pfade der Fixtures bleiben erhalten (Policy-Pfade sind begrenzt).
-# Erst nach dem Szenariolauf werden dessen Reports und Rohdaten archiviert.
+# Keep the short /tmp paths used by fixtures because policy paths have a length limit.
+# Archive scenario reports and raw data after the scenario has run.
 mkdir -p "$TAILS_PDP_TEST_RESULTS_DIR/evaluation"
 if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
     chown -- "$SUDO_UID:$SUDO_GID" "$TAILS_PDP_TEST_RESULTS_DIR/evaluation"

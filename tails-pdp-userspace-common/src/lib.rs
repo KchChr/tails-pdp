@@ -1,9 +1,9 @@
-//! Gemeinsame Linux-Infrastruktur für Loader, Administration und Userspace-PEP.
+//! Shared Linux infrastructure for the loaders, admin tool, and userspace PEP.
 //!
-//! Map-Helfer verwenden [`BPF_PIN_DIRECTORY`]. [`fs_watch`] beobachtet relevante
-//! Dateiveröffentlichungen und Löschungen; [`timing`] liefert optionale Messmarkierungen.
-//! [`EnforcementTrigger`] transportiert Aktivierungs- und Zeitursachen. Der begrenzte
-//! Kanal bündelt ausstehende Aktivierungen; er ist kein verlustfreies Ereignisjournal.
+//! Map helpers use [`BPF_PIN_DIRECTORY`]. [`fs_watch`] watches relevant file
+//! publications and deletions. [`timing`] provides optional measurement markers.
+//! [`EnforcementTrigger`] carries activation and time events. The bounded
+//! channel coalesces pending activations and can drop individual notifications.
 
 use std::path::{Path, PathBuf};
 
@@ -14,32 +14,32 @@ use aya::{
 };
 use tokio::sync::mpsc;
 
-/// Asynchroner Linux-Inotify-Watcher für dateibasierte Konfigurationsveröffentlichung.
+/// Asynchronous Linux inotify watcher for file-based configuration publication.
 pub mod fs_watch;
-/// Opt-in Monotonzeitmarkierungen für die instrumentierte Evaluation.
+/// Opt-in monotonic timestamps for instrumented evaluation.
 pub mod timing;
 
 /// A successfully activated state that requires the userspace PEP to re-evaluate open files.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EnforcementTrigger {
-    /// Eine neue Policygeneration ist nach vollständigem Schreiben aktiv.
+    /// A new policy generation is active after a complete write.
     PolicyGenerationActivated {
-        /// Nach Bankwechsel aktive Policygeneration.
+        /// Policy generation active after the bank switch.
         generation: u32,
     },
-    /// Eine neue Attributgeneration ist nach vollständigem Schreiben aktiv.
+    /// A new attribute generation is active after a complete write.
     AttributeGenerationActivated {
-        /// Nach Bankwechsel aktive Attributgeneration.
+        /// Attribute generation active after the bank switch.
         generation: u32,
     },
-    /// Eine vom PEP berechnete relevante Zeitgrenze wurde erreicht.
+    /// A relevant time boundary computed by the PEP has been reached.
     TimeConditionChanged {
-        /// Unix-Sekunden der geplanten Zeitgrenze.
+        /// Scheduled time boundary in Unix seconds.
         unix_seconds: u64,
     },
 }
 
-/// Ein ausstehender Aktivierungstrigger genügt, weil der Scan den aktuellen Zustand liest.
+/// One pending activation trigger suffices because the scan reads the active state.
 pub const ENFORCEMENT_TRIGGER_CHANNEL_CAPACITY: usize = 1;
 
 /// Queues a re-evaluation request without allowing unbounded update backlogs.
@@ -47,11 +47,11 @@ pub const ENFORCEMENT_TRIGGER_CHANNEL_CAPACITY: usize = 1;
 /// A full channel already represents a pending re-evaluation. Dropping the newer notification is
 /// safe because the PEP reads the active map generations at the beginning of its next scan.
 ///
-/// # Rückgabe und Fehler
+/// # Return value and errors
 ///
-/// `Ok(true)` reiht den Trigger ein; `Ok(false)` bündelt ihn mit einer bereits
-/// ausstehenden Aktivierung. Ein geschlossener Kanal liefert einen Fehler.
-/// Der Aufruf wartet nicht auf die Ausführung oder den Erfolg des FD-Scans.
+/// `Ok(true)` queues the trigger. `Ok(false)` coalesces it with an activation
+/// already pending. A closed channel returns an error.
+/// The call returns without waiting for the FD scan to run or succeed.
 pub fn notify_enforcement(
     sender: &mpsc::Sender<EnforcementTrigger>,
     trigger: EnforcementTrigger,
@@ -65,22 +65,22 @@ pub fn notify_enforcement(
     }
 }
 
-/// Gemeinsames absolutes Pin-Verzeichnis aller persistenten Prototypmaps.
+/// Shared absolute pin directory for all persistent prototype maps.
 pub const BPF_PIN_DIRECTORY: &str = "/sys/fs/bpf/tails-pdp";
 
-/// Bildet den Pfad eines bekannten Mapnamens unter dem Pin-Verzeichnis.
+/// Builds the path of a known map name under the pin directory.
 ///
-/// Der Aufrufer verwendet vertrauenswürdige Mapnamen; der Helfer sanitisiert keine Pfade.
+/// The caller supplies trusted map names. This helper performs no path sanitization.
 pub fn pinned_map_path(map_name: &str) -> PathBuf {
     Path::new(BPF_PIN_DIRECTORY).join(map_name)
 }
 
-/// Öffnet einen vorhandenen Pin als Aya-Array mit dem Werttyp `T`.
+/// Opens an existing pin as an Aya array with value type `T`.
 ///
 /// # Errors
 ///
-/// Fehlender Zugriff, fehlender Pin oder nicht passender Array-/Werttyp liefert Fehler.
-/// `T` muss die gemeinsamen ABI-Felder korrekt als `Pod` repräsentieren.
+/// Returns errors for inaccessible or missing pins and incompatible array or value types.
+/// The `Pod` type `T` must match the shared ABI fields.
 pub fn open_pinned_array<T: Pod>(map_name: &str) -> anyhow::Result<Array<MapData, T>> {
     let pin_path = pinned_map_path(map_name);
     let map_data = MapData::from_pin(&pin_path)
@@ -89,12 +89,12 @@ pub fn open_pinned_array<T: Pod>(map_name: &str) -> anyhow::Result<Array<MapData
         .with_context(|| format!("failed to open {map_name} as array map"))
 }
 
-/// Öffnet einen vorhandenen Pin als Aya-HashMap mit Schlüssel `K` und Wert `V`.
+/// Opens an existing pin as an Aya hash map with key `K` and value `V`.
 ///
 /// # Errors
 ///
-/// Pinzugriffsfehler und nicht passende Map-/Schlüssel-/Werttypen werden zurückgegeben.
-/// `K` und `V` müssen die Maplayouts exakt repräsentieren.
+/// Returns errors for pin access and incompatible map, key, or value types.
+/// `K` and `V` must exactly match the map layouts.
 pub fn open_pinned_hash_map<K: Pod, V: Pod>(
     map_name: &str,
 ) -> anyhow::Result<HashMap<MapData, K, V>> {

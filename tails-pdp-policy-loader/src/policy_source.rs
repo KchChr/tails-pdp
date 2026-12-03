@@ -1,7 +1,7 @@
-//! Validierung vollständiger Policybestände und Aktivierung einer vorbereiteten Bank.
+//! Validates complete policy sets and activates a prepared bank.
 //!
-//! Der unterstützte Parserausschnitt wird vor Mapzugriff in binäre File-Open-Regeln
-//! übersetzt. Ein fehlerhafter Bestand wird nicht als Teilmenge aktiviert.
+//! The supported policy syntax is translated into binary file-open rules before
+//! map access. An invalid policy set is rejected in its entirety.
 
 use std::{
     collections::HashSet,
@@ -90,10 +90,10 @@ trait PolicyGenerationStore {
     fn activate_generation(&mut self, generation: u32) -> anyhow::Result<()>;
 }
 
-/// Synchronisiert den vollständigen Policydateibestand mit einer aktiven Kernelgeneration.
+/// Synchronizes the complete set of policy files with an active kernel map generation.
 ///
-/// Speichert zuletzt angewendete und fehlgeschlagene Inhalte, um identische
-/// Verzeichnisereignisse nicht erneut anzuwenden. Die Maps werden über vorhandene Pins geöffnet.
+/// Remembers the last applied and failed contents to avoid reapplying identical
+/// directory events. The maps are opened through existing pins.
 pub struct PolicyDirectorySync {
     policy_dir: PathBuf,
     maps: PinnedPolicyMaps,
@@ -103,14 +103,14 @@ pub struct PolicyDirectorySync {
 }
 
 impl PolicyDirectorySync {
-    /// Öffnet gepinnte Policymaps und legt `policies/` relativ zum Arbeitsverzeichnis an.
+    /// Opens pinned policy maps and creates `policies/` relative to the working directory.
     ///
-    /// `enforcement_triggers` erhält erst nach erfolgreicher Aktivierung einen Trigger.
+    /// Sends a trigger on `enforcement_triggers` only after successful activation.
     ///
     /// # Errors
     ///
-    /// Fehler der Arbeitsverzeichnisermittlung, Verzeichniserstellung oder Mapöffnung
-    /// werden zurückgegeben. Eine initiale Synchronisierung erfolgt hier noch nicht.
+    /// Returns errors when resolving the working directory, creating the directory,
+    /// or opening maps. Initial synchronization is performed separately.
     pub fn new(enforcement_triggers: mpsc::Sender<EnforcementTrigger>) -> anyhow::Result<Self> {
         let policy_dir = default_policy_directory()?;
         fs::create_dir_all(&policy_dir).with_context(|| {
@@ -129,20 +129,20 @@ impl PolicyDirectorySync {
         })
     }
 
-    /// Liefert das vom Objekt verwendete absolute Policyverzeichnis.
+    /// Returns the absolute policy directory used by this object.
     pub fn directory(&self) -> &Path {
         &self.policy_dir
     }
 
-    /// Validiert, übersetzt und aktiviert den vollständigen initialen Dateibestand.
+    /// Validates, translates, and activates the complete initial set of policy files.
     ///
-    /// Ein leerer Bestand ist zulässig. Nichtleere Ressourcenpfade werden in Gerät/Inode
-    /// aufgelöst. Nach Bankaktivierung wird der PEP benachrichtigt.
+    /// An empty set is valid. Nonempty resource paths are resolved to device and
+    /// inode. The PEP is notified after the bank is activated.
     ///
     /// # Errors
     ///
-    /// Datei-/Syntax-/Kapazitäts-/Mapfehler verhindern einen erfolgreichen Erststart.
-    /// Ein geschlossener Triggerkanal ist auch nach erfolgreicher Aktivierung ein Fehler.
+    /// File, syntax, capacity, and map errors prevent a successful initial start.
+    /// A closed trigger channel is an error even after successful activation.
     pub fn sync_initial(&mut self) -> anyhow::Result<()> {
         let documents = read_policy_documents(&self.policy_dir)?;
         let translated = translate_policy_documents(&documents).with_context(|| {
@@ -164,15 +164,15 @@ impl PolicyDirectorySync {
         Ok(())
     }
 
-    /// Beobachtet rekursiv Veröffentlichungen und Löschungen und synchronisiert geänderte Inhalte.
+    /// Recursively watches publications and deletions and synchronizes changed contents.
     ///
-    /// Konsumiert das Objekt und wartet ohne festen Debounce-Timer. Ungültige neue
-    /// Dateiinhalte werden protokolliert; die letzte gültige Generation bleibt aktiv.
+    /// Consumes the object and waits without a fixed debounce timer. Invalid updates
+    /// are logged and the last valid generation stays active.
     ///
     /// # Errors
     ///
-    /// Watcher-/Dateilesefehler und ein geschlossener Triggerkanal werden zurückgegeben.
-    /// Die Runtime beendet ihre gemeinsame Aufgabensteuerung, wenn diese Aufgabe zurückkehrt.
+    /// Returns watcher and file read errors and errors from a closed trigger channel.
+    /// The runtime stops supervising its tasks when this task returns.
     pub async fn run(mut self) -> anyhow::Result<()> {
         let mut watcher = fs_watch::watch_directory_recursive(&self.policy_dir, "policy")?;
 
@@ -298,10 +298,10 @@ impl PolicyGenerationStore for PinnedPolicyMaps {
     }
 }
 
-/// Schreibt beide Policyarten vollständig in die nächste inaktive Bank und aktiviert sie danach.
+/// Writes both policy types in full to the next inactive bank before activating it.
 ///
-/// Generationen werden mit Wrapping erhöht. Schreibfehler vor Aktivierung lassen
-/// die aktive Generation erhalten; Benachrichtigung erfolgt separat nach dem Commit.
+/// Generation counters increment with wrapping. Write errors before activation
+/// preserve the active generation. Notification takes place separately after commit.
 fn commit_policy_generation<S: PolicyGenerationStore>(
     store: &mut S,
     translated: &TranslatedPolicies,
@@ -350,11 +350,11 @@ impl PinnedPolicyMaps {
     }
 }
 
-/// Bestimmt `policies/` relativ zum aktuellen Arbeitsverzeichnis.
+/// Resolves `policies/` relative to the current working directory.
 ///
 /// # Errors
 ///
-/// Liefert einen Fehler, wenn das Arbeitsverzeichnis nicht ermittelt werden kann.
+/// Returns an error if the working directory cannot be determined.
 pub fn default_policy_directory() -> anyhow::Result<PathBuf> {
     Ok(env::current_dir()
         .context("failed to determine current working directory")?
@@ -467,10 +467,10 @@ fn translate_policy_documents(documents: &[PolicyDocument]) -> anyhow::Result<Tr
     Ok(translated)
 }
 
-/// Liest genau Name, Entitlement und semikolonbeendete Konjunktionen eines Dokuments.
+/// Reads the policy name, entitlement, and semicolon-terminated conjunctions.
 ///
-/// Fehlende/doppelte Pflichtfelder, unsupported Aktionen und unbekannte Statements
-/// werden abgelehnt. Die spätere Übersetzung prüft Ressourcen und Gesamtkapazitäten.
+/// Rejects missing or duplicate required fields, unsupported actions, and unknown
+/// statements. Translation later checks resources and overall capacity.
 fn parse_policy_document(document: &PolicyDocument) -> anyhow::Result<ParsedPolicy> {
     let mut lines = document
         .source
@@ -601,10 +601,10 @@ fn parse_policy_document(document: &PolicyDocument) -> anyhow::Result<ParsedPoli
     })
 }
 
-/// Übersetzt eine bereits geparste File-Open-Regel, prüft Byte-/Mapgrenzen und löst Dateiidentitäten auf.
+/// Translates a parsed file-open rule, checks byte and map limits, and resolves file identities.
 ///
-/// Zeit-/Attributregeln werden in Stream-Slots geschrieben. Der Parser hat unsupported
-/// Aktionen vorher abgelehnt; diese Funktion aktiviert noch keine Kernelgeneration.
+/// Rules with time or attribute conditions go into stream slots. The parser
+/// has already rejected unsupported actions. Activation is handled separately.
 fn translate_policy(
     translated: &mut TranslatedPolicies,
     parsed: ParsedPolicy,
@@ -997,9 +997,9 @@ fn stream_value(condition: ParsedStreamCondition) -> u64 {
     }
 }
 
-/// Trennt höchstens eine Zeitbedingung und höchstens vier strukturierte Bedingungen.
+/// Separates at most one time condition and at most four structured conditions.
 ///
-/// Mehrdeutige zusätzliche Zeitbedingungen und überschrittene Slotgrenzen liefern Fehler.
+/// Ambiguous additional time conditions and exceeded slot limits cause errors.
 fn split_stream_conditions(
     policy: &ParsedPolicy,
 ) -> anyhow::Result<(Option<ParsedStreamCondition>, Vec<AttributeCondition>)> {

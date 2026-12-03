@@ -1,9 +1,9 @@
-//! Bibliotheksziel der eBPF-Crate für Cargo-Metadaten und Workspace-Builds.
+//! Library target of the eBPF crate for Cargo metadata and workspace builds.
 //!
-//! Die Kernelimplementierung liegt im separaten Binary unter `src/main.rs` und dessen
-//! Modulen: Requestgewinnung, Maps, statische/Stream-Auswertung und Deny-Overrides.
-//! Aya baut dieses `no_std`-Programm für das BPF-Target; die Runtime bettet das Objekt ein.
-//! Diese Bibliothek exportiert keine Laufzeit-API.
+//! The kernel implementation lives in the separate binary at `src/main.rs` and
+//! its modules for request extraction, maps, policy evaluation, and deny-overrides.
+//! Aya builds this `no_std` program for BPF, and the runtime embeds the object.
+//! The library target provides no runtime API.
 
 #![no_std]
 
