@@ -46,3 +46,4 @@ __pycache__/
 *.bak
 scripts/build-thesis.sh
 demo/prototype-demo.iso
+demo/demo.iso
