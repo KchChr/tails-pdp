@@ -8,8 +8,9 @@ Die Dokumentation besteht aus zwei eigenständigen Handbüchern und der Rustdoc-
 | Programmierhandbuch | Architektur, Map-/Rust-Schnittstellen, Konfigurationsformate, Erweiterung und Grenzen | `../thesis/Christian_Koch_Programmierhandbuch_tails-pdp.tex` |
 | Rustdoc | Crates, öffentliche Typen/Funktionen, Parametersemantik, Rückgaben und Fehlerkontrakte | Dokumentationskommentare direkt in `tails-pdp*/src/` |
 
-Die Handbuchquellen liegen im Schwesterverzeichnis der lokalen Ablage. Sie sind für die
-Abgabe im vereinbarten `source`-Paket bereitzustellen. Die IDE-Konfiguration „thesis“ ruft
+Die bearbeitbaren LaTeX-Quellen liegen im Schwesterverzeichnis `../thesis/`.
+Die fertigen Handbuch-PDFs werden zur Veröffentlichung in `docs/` abgelegt.
+Die IDE-Konfiguration „thesis“ ruft
 `scripts/build-thesis.sh` auf. Das Skript baut die Thesis und beide Handbücher mit `latexmk`
 und kopiert erst nach erfolgreichem Build aller drei Dokumente die PDFs nach `thesis/final/`:
 
