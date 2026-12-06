@@ -16,9 +16,9 @@ manuals, the Rustdoc reference, and the commands to generate and check API docum
 1. bpf-linker 0.9.15 with LLVM 21 and its system libraries must be available locally for the demo build.
 
 Cargo uses the checked-in `vendor/` sources with networking disabled. The demo
-source build additionally uses `--frozen`. The complete offline tool bundle
-(compilers, linker, LLVM, Nixpkgs and Nix store closure) is not yet included;
-see [the demo documentation](scripts/demo/README.md) for the current limitations.
+source build additionally uses `--frozen`. A regular checkout requires a
+[prepared build environment](scripts/demo/README.md). The [demo ISO](demo/README.md)
+already includes the build tools.
 
 ## Build & Run
 
@@ -102,8 +102,7 @@ Individual IDs can be appended, for example `E2E-12 PERF-02`. Each scenario has 
 `sudo ./scripts/tests/test-e2e.sh` runs E2E-01 through E2E-19. The runner preserves
 all results and logs and returns a failure status for unmet expectations. See
 [execution details](scripts/tests/evaluation/README.md) and the
-[archived evaluation run](eval-tails-pdp/README.md) for the preserved run and its checksums, and the
-[test evaluation](../thesis/Testbewertung.md) for measured results and known failures.
+[archived evaluation run](eval-tails-pdp/README.md) for the preserved run and its checksums.
 
 The end-to-end test temporarily owns `/sys/fs/bpf/tails-pdp` and therefore refuses to run while
 another `tails-pdp` process is active. It must not be used on a production host.
@@ -118,16 +117,16 @@ sudo ./scripts/remove-maps.sh
 
 Policies are no longer loaded through `tails-pdp-admintool`.
 
-The active source of truth is the repository-local `policies/` directory. The userspace loader:
+The runtime resolves `policies/` and `attributes/` relative to its working
+directory. The userspace policy loader:
 
 - loads all `.policy` files from `./policies` on startup
 - watches atomic publications and removals with inotify, without a debounce timer
 - translates the full directory contents into kernel-compatible map entries on change
-- fully reconciles the two pinned `file_open` policy maps after successful validation
+- writes the validated policies to the inactive bank and then activates that bank
 - keeps the last successfully applied policy generation if a changed file cannot be parsed or
   translated
-- removes policies from the maps again when the corresponding `.policy` file disappears from
-  `./policies`
+- excludes deleted `.policy` files from the next active generation
 
 Only files ending in `.policy` are loaded. The `examples/` directory is not loaded automatically.
 
@@ -197,7 +196,7 @@ using its device and inode identity.
 Attribute updates are validated against the pinned map's actual capacity before
 replacing the inactive bank. A rejected update keeps the active generation and
 the runtime running; a later file change can retry. Initial loading errors still
-prevent startup. See the [LOAD-01 fix and regression tests](../thesis/LOAD-01-Korrektur.md).
+prevent startup.
 
 Not supported:
 
@@ -242,12 +241,17 @@ Example DEFCON workflow:
 bash scripts/publish-config.sh examples/15-file-open-stream-deny-defcon-le-2.policy policies/15-file-open-stream-deny-defcon-le-2.policy
 printf 'defcon = 5\n' > /tmp/tails-pdp-prepared.attributes
 bash scripts/publish-config.sh /tmp/tails-pdp-prepared.attributes attributes/system.attributes
-cat /home/hntr/test.txt
-printf 'defcon = 2\n' > /tmp/tails-pdp-prepared.attributes
-bash scripts/publish-config.sh /tmp/tails-pdp-prepared.attributes attributes/system.attributes
-cat /home/hntr/test.txt
 ```
 
+Confirm both activations with `show-active` or the runtime log, then run
+`cat /home/hntr/test.txt` as UID 1000. To test the deny condition, publish the next value:
+
+```shell
+printf 'defcon = 2\n' > /tmp/tails-pdp-prepared.attributes
+bash scripts/publish-config.sh /tmp/tails-pdp-prepared.attributes attributes/system.attributes
+```
+
+Confirm the attribute activation before running `cat /home/hntr/test.txt` again.
 With the example policy active, DEFCON `5` does not trigger the deny condition. DEFCON `2` does.
 The policy also contains `command == "cat"`, so another program name would not match it.
 
@@ -260,8 +264,10 @@ printf 'defcon = 3\n' > /tmp/tails-pdp-prepared.attributes
 bash scripts/publish-config.sh /tmp/tails-pdp-prepared.attributes attributes/system.attributes
 printf 'position = "engineer"\n' > /tmp/tails-pdp-prepared.attributes
 bash scripts/publish-config.sh /tmp/tails-pdp-prepared.attributes attributes/subjects/1000.attributes
-cat /home/hntr/test.txt
 ```
+
+Confirm the activated policy and attribute values before running `cat /home/hntr/test.txt`
+as UID 1000.
 
 ## Publishing configuration changes
 
@@ -306,16 +312,16 @@ cargo build --bin tails-pdp-admintool --release
 
 Typical read-only commands:
 
-Show all policies:
+Show policy slots and attributes from the current banks:
 
 ```shell
-./target/release/tails-pdp-admintool show
+sudo ./target/release/tails-pdp-admintool show
 ```
 
-Show only active policies:
+Hide disabled policy slots:
 
 ```shell
-./target/release/tails-pdp-admintool show-active
+sudo ./target/release/tails-pdp-admintool show-active
 ```
 
 Notes:
@@ -382,8 +388,7 @@ TAILS_PDP_EBPF_DEBUG=deny RUST_LOG=info sudo -E ./target/release/tails-pdp
 
 This mode emits only final deny decisions and failed tail calls. Other messages
 are suppressed in the eBPF program before calling `bpf_printk`, reducing pressure
-on the trace buffer. `0` disables output. Rebuild the runtime and embedded eBPF
-object before using the new mode. The runtime logs the selected mode at startup.
+on the trace buffer. `0` disables output. The runtime reads and logs the selected mode at startup.
 
 Then inspect the kernel trace output in a second terminal:
 
@@ -405,47 +410,22 @@ Inode and raw device value:
 stat -c 'inode=%i dev_dec=%d dev_hex=%D path=%n' /home/hntr/test.txt
 ```
 
-Device as major/minor plus inode:
-
-```shell
-stat -c 'major=%t minor=%T inode=%i path=%n' /home/hntr/test.txt
-```
-
-All policies:
-
-```shell
-sudo ./target/release/tails-pdp-admintool show
-```
-
-Only active policies:
-
-```shell
-sudo ./target/release/tails-pdp-admintool show-active
-```
-
 Notes:
 
 - `ls -li` is a quick way to see the inode.
 - `stat -c 'inode=%i dev_dec=%d dev_hex=%D ...'` shows the inode and the raw device value from
   the shell.
-- `stat -c 'major=%t minor=%T ...'` shows the device split into major/minor numbers, which is
-  useful when comparing filesystem identities manually.
 - For policy matching, the important values are the resolved `device + inode` pair stored in the
   policy map and the same pair read by the eBPF hook.
 
-This lets you compare:
-
-- the file's inode and device from `stat`
-- the resolved `device` and `inode` stored in `FILE_OPEN_STATIC_POLICIES` or
-  `FILE_OPEN_STREAM_POLICIES`
-- the `bpf_printk!` output in `trace_pipe`
+You can compare the inode directly. For the device number, the loader converts
+the userspace `dev_t` reported by `stat` into the kernel encoding stored in the
+policy maps and read by the eBPF hook.
 
 ## Cross-compiling on macOS for Linux/NixOS
 
-Cross compilation should work on both Intel and Apple Silicon Macs.
-
-The Linux kernel version does not affect the Rust userspace target triple. For NixOS you only need
-the target CPU architecture from the destination machine:
+The Rust userspace target triple for the musl build depends on the destination
+CPU architecture. Check it on the target machine:
 
 ```shell
 uname -m
@@ -465,7 +445,8 @@ This builds:
 - `target/x86_64-unknown-linux-musl/release/tails-pdp`
 - `target/x86_64-unknown-linux-musl/release/tails-pdp-admintool`
 
-For ARM64 targets use:
+For ARM64 builds use the following command. Remote file-descriptor revocation
+requires x86_64 Linux.
 
 ```shell
 cargo build-linux-aarch64
